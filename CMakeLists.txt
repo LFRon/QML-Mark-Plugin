@@ -1,5 +1,28 @@
 cmake_minimum_required(VERSION 3.16)
 
+# vcpkg 路径因机器而异：已由 toolchain 启用时直接复用，否则只在文件实际存在时引入；
+# 都找不到就交给系统 find_package 解析依赖。
+if(NOT VCPKG_TOOLCHAIN)
+    set(_markqml_vcpkg_toolchain "")
+    foreach(_candidate
+        "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+        "C:/Qt/Tools/vcpkg/scripts/buildsystems/vcpkg.cmake"
+        "C:/vcpkg/scripts/buildsystems/vcpkg.cmake"
+        "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg/scripts/buildsystems/vcpkg.cmake"
+        "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/vcpkg/scripts/buildsystems/vcpkg.cmake")
+        if(EXISTS "${_candidate}")
+            set(_markqml_vcpkg_toolchain "${_candidate}")
+            break()
+        endif()
+    endforeach()
+    if(NOT _markqml_vcpkg_toolchain STREQUAL "")
+        message(STATUS "MarkQml: using vcpkg toolchain at ${_markqml_vcpkg_toolchain}")
+        include("${_markqml_vcpkg_toolchain}")
+    else()
+        message(STATUS "MarkQml: vcpkg toolchain not found; relying on system packages")
+    endif()
+endif()
+
 project(MarkQml VERSION 1.1.0 LANGUAGES CXX)
 
 find_package(Qt6 REQUIRED COMPONENTS Quick)
