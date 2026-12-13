@@ -23,12 +23,12 @@ qmltestrunner \
   -import "$PWD/build/RenderMark"
 ```
 
-If `RenderMark` and `cmark-gfm` are installed in a non-standard prefix, add the
-corresponding `QML2_IMPORT_PATH` / `LD_LIBRARY_PATH` entries, for example:
+The build deploys `cmark-gfm.dll` / `cmark-gfm-extensions.dll` (from vcpkg) next
+to the build output, so point the loader path at the build tree:
 
 ```bash
 QML2_IMPORT_PATH="$PWD/build" \
-LD_LIBRARY_PATH="$PWD/build/RenderMark:/path/to/cmark-gfm/lib" \
+PATH="$PWD/build:$PATH" \
 qmltestrunner -input tests/tst_render_mark.qml
 ```
 

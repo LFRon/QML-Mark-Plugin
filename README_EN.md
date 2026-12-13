@@ -14,7 +14,7 @@ A native **Qt 6 + QML** Markdown renderer powered by `cmark-gfm`. It parses Mark
 - CMake 3.16+
 - cmark-gfm (with extensions) — **managed via vcpkg**
 - JKQTMathText (optional) — provided by the in-repo `jkqtplotter` overlay port, built against **your local Qt**; enabled by default, disable block-formula rendering with `-DMARKQML_ENABLE_MATH=OFF`
-- CJK-friendly cmark-gfm fork (optional) — that fork is not on vcpkg, so it is wired in manually with `-DCMARK_GFM_CJK_ROOT=/path/to/prefix`
+- CJK-friendly cmark-gfm fork (optional, enabled by default) — in-repo overlay port `cmark-gfm-cjk`; pass `-DMARKQML_USE_CMARK_CJK=OFF` to fall back to upstream cmark-gfm
 
 ### 2. Get the Source and Build
 
@@ -24,10 +24,19 @@ This project uses [vcpkg](https://github.com/microsoft/vcpkg) as the C++ depende
 {
   "name": "markqml",
   "version": "1.1.0",
-  "dependencies": [
-    "cmark-gfm"
-  ],
   "features": {
+    "cmark": {
+      "description": "Upstream cmark-gfm from the vcpkg registry",
+      "dependencies": [
+        "cmark-gfm"
+      ]
+    },
+    "cmark-cjk": {
+      "description": "CJK-friendly cmark-gfm fork (in-repo overlay port)",
+      "dependencies": [
+        "cmark-gfm-cjk"
+      ]
+    },
     "math": {
       "description": "Native math rendering via JKQTMathText",
       "dependencies": [
@@ -39,6 +48,23 @@ This project uses [vcpkg](https://github.com/microsoft/vcpkg) as the C++ depende
 ```
 
 The vcpkg port for `cmark-gfm` automatically pulls the core library and all extensions (table, strikethrough, autolinks, tagfilter, tasklist); there is no need to declare extensions separately in `vcpkg.json`.
+
+#### Choosing the cmark-gfm parser
+
+`cmark` and `cmark-cjk` are mutually exclusive features: both install the same package name `cmark-gfm`, so vcpkg cannot have both at once.
+
+```
+  MARKQML_USE_CMARK_CJK
+  ├─ ON  ─▶ feature cmark-cjk ─▶ overlay port (fork)
+  └─ OFF ─▶ feature cmark     ─▶ upstream cmark-gfm (registry)
+```
+
+The fork is the default; it fixes the emphasis/strikethrough flanking rules for CJK text (`例子例子**"加粗"**例子例子` parses as bold). On a switch, vcpkg removes the other package before installing the new one, so no manual cleanup is needed.
+
+```bash
+# Fall back to the upstream parser (Qt path as appropriate for your machine)
+cmake -S . -B build -DMARKQML_USE_CMARK_CJK=OFF -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+```
 
 #### Math dependency: the jkqtplotter overlay port
 

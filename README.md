@@ -14,7 +14,7 @@
 - CMake 3.16+
 - cmark-gfm（含 extensions）— **通过 vcpkg 管理**
 - JKQTMathText（可选）— 由仓库内 overlay port `jkqtplotter` 提供，构建时链接**本机 Qt**；默认开启，可用 `-DMARKQML_ENABLE_MATH=OFF` 关闭块级数学公式渲染
-- CJK 友好的 cmark-gfm 分支（可选）— 该 fork 不在 vcpkg 上，通过 `-DCMARK_GFM_CJK_ROOT=/path/to/prefix` 手动接入中文强调语法
+- CJK 友好的 cmark-gfm 分支（可选，默认启用）— 仓库内 overlay port `cmark-gfm-cjk`，通过 `-DMARKQML_USE_CMARK_CJK=OFF` 退回上游 cmark-gfm
 
 ### 2. 获取源码并构建
 
@@ -24,10 +24,19 @@
 {
   "name": "markqml",
   "version": "1.1.0",
-  "dependencies": [
-    "cmark-gfm"
-  ],
   "features": {
+    "cmark": {
+      "description": "Upstream cmark-gfm from the vcpkg registry",
+      "dependencies": [
+        "cmark-gfm"
+      ]
+    },
+    "cmark-cjk": {
+      "description": "CJK-friendly cmark-gfm fork (in-repo overlay port)",
+      "dependencies": [
+        "cmark-gfm-cjk"
+      ]
+    },
     "math": {
       "description": "Native math rendering via JKQTMathText",
       "dependencies": [
@@ -39,6 +48,23 @@
 ```
 
 `cmark-gfm` 的 vcpkg port 会自动拉取核心库以及所有扩展（table、strikethrough、autolinks、tagfilter、tasklist），无需在 `vcpkg.json` 中单独声明 extensions。
+
+#### cmark-gfm 解析器选择
+
+`cmark` 与 `cmark-cjk` 是互斥 feature：两者安装的都是同名包 `cmark-gfm`，vcpkg 里不能同时启用。
+
+```
+  MARKQML_USE_CMARK_CJK
+  ├─ ON  ─▶ feature cmark-cjk ─▶ overlay port（fork）
+  └─ OFF ─▶ feature cmark     ─▶ registry 的上游 cmark-gfm
+```
+
+默认走 fork，它修正了 CJK 强调/删除线的 flanking 规则（`例子例子**"加粗"**例子例子` 能解析成粗体）。切换时 vcpkg 会先移除另一个包再装新的，不需要手工清理。
+
+```bash
+# 退回上游解析器（路径按本机 Qt 填写）
+cmake -S . -B build -DMARKQML_USE_CMARK_CJK=OFF -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+```
 
 #### 数学渲染依赖：jkqtplotter overlay port
 

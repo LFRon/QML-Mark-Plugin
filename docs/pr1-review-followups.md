@@ -21,7 +21,7 @@
 | 5 | `RenderMark/MarkNodeParagraph.qml:75-110`、`RenderMark/MarkInlineText.qml:76-149` | 两处各自实现了一套 AST 递归遍历 | 后续可抽公共遍历函数，减少重复 |
 | 6 | `RenderMark/RenderMark.qml`、`tests/*.qml` | 大量 `property var` / `var`（lint BND-1、JS-1） | 属存量风格；新增代码可逐步迁移为类型化属性与 `let`/`const` |
 | 7 | `RenderMark/MathTextItem.cpp:142-150` | 只在 `ItemSceneChange` 时检查 devicePixelRatio；窗口在同一场景下切换到不同 DPR 的屏幕时不会重建缓存 | 如需支持跨屏热切换，可监听 `window.screen.devicePixelRatioChanged` 后 `rebuild()` |
-| 8 | `RenderMark/CMakeLists.txt:141-210` | 非 Windows 且非 `CMARK_GFM_CJK_ROOT` 的构建不再安装 cmark 库（原分支实际引用 `.lib/.dll`，本就只在 Windows 有效） | 安装说明中明确 Linux 需要自行提供 cmark-gfm |
+| 8 | `RenderMark/CMakeLists.txt:141-210` | 非 Windows 且非 `CMARK_GFM_CJK_ROOT` 的构建不再安装 cmark 库（原分支实际引用 `.lib/.dll`，本就只在 Windows 有效） | 安装说明中明确 Linux 需要自行提供 cmark-gfm；`CMARK_GFM_CJK_ROOT` 分支已随 overlay port 接入删除（见第六节） |
 | 9 | `RenderMark/MarkInlineText.qml:190`、`MarkNodeParagraph.qml:21-23` | `text` / `soleMathFormula` 等绑定内调用函数（PRF-7） | 目前只随 `astNode` 变化，非热路径；若未来节点可变需改为缓存属性 |
 
 ## 三、已修复项
@@ -75,15 +75,10 @@ Release / 共享库 / Ninja                ← vcpkg 三元组 x64-windows 提�
 ## 六、CJK 友好的 cmark-gfm 接入
 
 - Fork：<https://github.com/LFRon/cmark-gfm-cjk>（0.29.0.gfm.14，修正 CJK 强调/删除线的 flanking 规则）
-- 本机路径：源码 `D:/app/cmark-gfm-cjk-source`、构建 `D:/app/cmark-gfm-cjk-build`、安装 `D:/app/cmark-gfm-cjk`
-- 编译要点（MSVC 共享库）：
-  - `set CL=/utf-8`：源码含 UTF-8 字符，默认 GBK 代码页触发 C4819，在 `/WX` 下变成错误。
-  - `set CL=/utf-8 /Dlibcmark_gfm_EXPORTS`：扩展库 target 的 `DEFINE_SYMBOL` 与生成的导出头不匹配，`tasklist.c` 等会按 dllimport 编译（C4273）；补该宏后扩展库导出表才完整。
-  - 配置参数：`-DCMARK_SHARED=ON -DCMARK_STATIC=OFF -DCMARK_TESTS=OFF`。
-- MarkQml 配置：`-DCMARK_GFM_CJK_ROOT=D:/app/cmark-gfm-cjk`。
-- 项目侧修复（本次）：
-  - `CMakeLists.txt` 的 CJK 分支为 Windows 共享库设置 `IMPORTED_IMPLIB`（链接 `.lib`）与 `IMPORTED_LOCATION`（运行时 `.dll`）。原先只设 `IMPORTED_LOCATION`，链接行会出现 `libcmark-gfm-NOTFOUND`。
-  - Windows 静态库分支补 `CMARK_GFM_STATIC_DEFINE` / `CMARK_GFM_EXTENSIONS_STATIC_DEFINE`。
-  - `RenderMark/CMakeLists.txt` 安装规则补 Windows CJK 分支，`cmake --install` 会带上 DLL 与 implib。
-- 运行时：`cmark-gfm.dll`、`cmark-gfm-extensions.dll` 已复制到构建输出目录，优先于 PATH 中的 vcpkg 版本。
+- 接入方式：仓库内 overlay port `vcpkg-ports/cmark-gfm-cjk`（钉 `a49f767` + SHA512），安装名保持 `cmark-gfm` / `cmark-gfm-extensions`。`vcpkg.json` 的 `cmark-cjk` feature 拉起它，`MARKQML_USE_CMARK_CJK`（默认 ON）决定启用哪个解析器，OFF 时回退 registry 的上游包；两个 feature 互斥，因为装的是同名包。
+- portfile 固化了原先手工编译的两个坑：
+  - `/utf-8`：源码含 UTF-8 字符，默认按本地代码页解析触发 C4819，在 `/WX` 下变成错误。
+  - `libcmark_gfm_EXPORTS`：扩展库 target 的 `DEFINE_SYMBOL` 与生成的导出头不匹配，`tasklist.c` 等会按 dllimport 编译（C4273）。
+- 这版导出的格式偏旧，portfile 额外补了三件事：`cmark-gfmConfig.cmake` 包装（原文件名 `cmark-gfm.cmake` 不符合 `find_package` 约定）、`INTERFACE_INCLUDE_DIRECTORIES`、以及 `vcpkg_copy_tools` 把命令行程序移到 `tools/<port>/`（否则 `find_package` 报导入文件缺失）。
+- 运行时：DLL 由构建的 POST_BUILD 步骤自动部署到输出目录，不再是手工复制。
 - 验证：`例子例子**"加粗"**例子例子`、`中文*"斜体"*中文`、`a~~a()~~あ` 在 AST 中分别产生 `strong` / `emph` / `strikethrough`（普通 cmark 会保留字面量）；对应回归测试为 `tests/tst_render_cjk.qml`。
