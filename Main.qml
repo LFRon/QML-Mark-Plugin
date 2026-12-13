@@ -42,6 +42,31 @@ Window {
 "---\n\n" +
 "**请使用上方按钮打开本地的 .md 文件进行测试。**"
 
+    property url currentFileUrl: ""
+    readonly property string currentFileLabel: {
+        var urlString = currentFileUrl.toString()
+        if (urlString.length === 0)
+            return "默认测试文档"
+        var decoded = decodeURIComponent(urlString)
+        return decoded.substring(decoded.lastIndexOf("/") + 1)
+    }
+
+    function applyMarkdownFile(fileUrl) {
+        var fileString = fileUrl.toString()
+        if (fileString.length === 0)
+            return
+
+        currentFileUrl = fileUrl
+        // content:// 文档没有可用于解析相对路径的目录，baseUrl 只对本地文件有意义。
+        if (fileString.startsWith("file:")) {
+            var lastSlash = fileString.lastIndexOf("/")
+            renderMark.baseUrl = lastSlash >= 0 ? fileString.substring(0, lastSlash + 1) : ""
+        } else {
+            renderMark.baseUrl = ""
+        }
+        renderMark.source = fileString
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 16
@@ -54,7 +79,12 @@ Window {
 
             Button {
                 text: "📂 打开 Markdown 文件"
-                onClicked: fileDialog.open()
+                onClicked: {
+                    if (Qt.platform.os === "android")
+                        androidFilePicker.openMarkdownFile()
+                    else
+                        fileDialog.open()
+                }
             }
 
             Button {
@@ -134,11 +164,11 @@ Window {
             }
 
             Label {
-                text: "当前：" + (fileDialog.currentFile.toString().length > 0
-                    ? decodeURIComponent(fileDialog.currentFile.toString().replace("file:///", ""))
-                    : "默认测试文档")
+                text: "当前：" + mainWindow.currentFileLabel
                 font.pixelSize: 12
                 color: "#666666"
+                elide: Text.ElideMiddle
+                Layout.maximumWidth: 400
             }
         }
 
@@ -184,20 +214,19 @@ Window {
         renderMark.setDaylightTheme()
     }
 
-    // 文件对话框
+    // 文件对话框（桌面端）
     FileDialog {
         id: fileDialog
         title: "选择一个 Markdown 文件"
         nameFilters: ["Markdown files (*.md)", "All files (*)"]
 
-        onAccepted: {
-            var fileUrl = fileDialog.currentFile.toString()
-            var lastSlash = fileUrl.lastIndexOf("/")
-            if (lastSlash >= 0) {
-                renderMark.baseUrl = fileUrl.substring(0, lastSlash + 1)
-            }
+        onAccepted: mainWindow.applyMarkdownFile(fileDialog.selectedFile)
+    }
 
-            renderMark.source = fileUrl
+    Connections {
+        target: androidFilePicker
+        function onFileSelected(url) {
+            mainWindow.applyMarkdownFile(url)
         }
     }
 }

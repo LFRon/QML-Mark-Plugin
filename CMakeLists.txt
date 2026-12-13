@@ -31,21 +31,21 @@ endif()
 # 依赖选择：cmark-gfm 用上游 port 还是仓库内的 CJK fork（两者互斥，安装的是同名包），
 # 以及是否启用原生数学渲染。选择结果通过 vcpkg manifest feature 传给 vcpkg。
 option(MARKQML_USE_CMARK_CJK "Use the CJK-friendly cmark-gfm fork (overlay port) instead of upstream" ON)
-# 数学后端依赖本机桌面 Qt，Android 交叉编译下不启用。
-if(_markqml_building_android)
-    option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" OFF)
-else()
-    option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" ON)
+# 数学后端由 jkqtplotter overlay port 构建：桌面用本机 Qt，Android 用 Android Qt。
+option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" ON)
+# 旧版本 Android 构建强制关闭数学渲染，缓存里会留下 OFF；对已有构建目录做一次性迁移。
+if(_markqml_building_android AND NOT MARKQML_MATH_ANDROID_MIGRATED)
+    if(NOT MARKQML_ENABLE_MATH)
+        set(MARKQML_ENABLE_MATH ON CACHE BOOL "Native math rendering via JKQTMathText" FORCE)
+    endif()
+    set(MARKQML_MATH_ANDROID_MIGRATED ON CACHE INTERNAL "Android math default migration")
 endif()
 if(MARKQML_USE_CMARK_CJK)
     set(_markqml_manifest_features cmark-cjk)
 else()
     set(_markqml_manifest_features cmark)
 endif()
-if(MARKQML_ENABLE_MATH AND _markqml_building_android)
-    message(STATUS "MarkQml: math backend is not supported on Android; ignoring MARKQML_ENABLE_MATH")
-endif()
-if(MARKQML_ENABLE_MATH AND NOT _markqml_building_android)
+if(MARKQML_ENABLE_MATH)
     list(APPEND _markqml_manifest_features math)
 endif()
 # 以 option 为准：切换 option 后重新配置即可生效，不需要清缓存。
@@ -73,13 +73,13 @@ endif()
 # vcpkg 的 port 构建读不到父工程的 CMake 变量，也不继承自定义环境变量（实测被清空），
 # 唯一可靠通道是 overlay triplet。这里把 kit 传入的 Qt 前缀写进构建目录的 triplet：
 # 叠加在对应平台的内置三元组之上，port 里用 ${LOCAL_QT_PREFIX} 取。换机器 / 换 Qt 只改 kit。
-# Android 下没有本机桌面 Qt 可对接，旧缓存里由宿主构建生成的 overlay triplet 要清掉，
-# 否则宿主的 x64-windows 三元组会被它遮蔽。
+# Android 同样需要：jkqtplotter 用 Android Qt 前缀交叉编译。
+# 旧缓存里由宿主构建生成的 overlay triplet 要清掉，避免被宿主的 x64-windows 三元组遮蔽。
 if(_markqml_building_android AND VCPKG_OVERLAY_TRIPLETS MATCHES "/vcpkg-triplets$")
     unset(VCPKG_OVERLAY_TRIPLETS CACHE)
 endif()
 
-if(NOT VCPKG_OVERLAY_TRIPLETS AND NOT _markqml_building_android
+if(NOT VCPKG_OVERLAY_TRIPLETS
    AND NOT _markqml_vcpkg_toolchain STREQUAL "")
     set(_markqml_qt_prefix "")
     foreach(_candidate_prefix IN LISTS CMAKE_PREFIX_PATH)
@@ -145,6 +145,17 @@ endif()
 
 project(MarkQml VERSION 1.1.0 LANGUAGES CXX)
 
+# NDK 工具链把 find_package 限制在 CMAKE_FIND_ROOT_PATH 内。Qt Creator 会传这个变量，
+# 命令行/构建档案不会；补上 kit 的 Qt 前缀，保证独立 configure 也能找到 Qt6。
+if(_markqml_building_android)
+    foreach(_candidate_prefix IN LISTS CMAKE_PREFIX_PATH)
+        file(TO_CMAKE_PATH "${_candidate_prefix}" _candidate_prefix)
+        if(EXISTS "${_candidate_prefix}/lib/cmake/Qt6/Qt6Config.cmake")
+            list(APPEND CMAKE_FIND_ROOT_PATH "${_candidate_prefix}")
+        endif()
+    endforeach()
+endif()
+
 find_package(Qt6 REQUIRED COMPONENTS Quick)
 
 # Optional native math renderer: JKQTMathText, provided by the jkqtplotter port
@@ -171,7 +182,11 @@ add_subdirectory(RenderMark)
 
 include(GNUInstallDirs)
 
-qt_add_executable(appMarkQml main.cpp)
+qt_add_executable(appMarkQml
+    main.cpp
+    AndroidFilePicker.cpp
+    AndroidFilePicker.h
+)
 
 qt_add_qml_module(appMarkQml
     URI MarkQml
@@ -187,10 +202,16 @@ set_target_properties(appMarkQml PROPERTIES
 
 target_link_libraries(appMarkQml PRIVATE Qt6::Quick RenderMark)
 
+# QtAndroidPrivate（activity result 监听）来自 Qt Core 的私有头。
+if(ANDROID)
+    target_link_libraries(appMarkQml PRIVATE Qt6::CorePrivate)
+endif()
+
 # 运行时 DLL 跟随链接目标自动部署。只部署 vcpkg 提供的 JKQT/cmark 库：Qt 的 DLL 不拷，
 # 否则 Qt6Core.dll 落到可执行目录会改变 Qt 的安装前缀推导，导致 platform/qml 插件找不到。
 set(_markqml_runtime_deps "")
-if(RENDERMARK_ENABLE_MATH_TEXT)
+# Android 三元组默认静态链接，JKQT/cmark 已并入 app 的 .so，无需再拷贝到输出目录。
+if(RENDERMARK_ENABLE_MATH_TEXT AND NOT ANDROID)
     list(APPEND _markqml_runtime_deps
         $<TARGET_FILE:JKQTPlotter6::JKQTCommon6>
         $<TARGET_FILE:JKQTPlotter6::JKQTMathText6>)

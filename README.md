@@ -13,7 +13,7 @@
 - Qt 6.8+
 - CMake 3.16+
 - cmark-gfm（含 extensions）— **通过 vcpkg 管理**
-- JKQTMathText（可选）— 由仓库内 overlay port `jkqtplotter` 提供，构建时链接**本机 Qt**；默认开启，可用 `-DMARKQML_ENABLE_MATH=OFF` 关闭块级数学公式渲染
+- JKQTMathText（可选）— 由仓库内 overlay port `jkqtplotter` 提供，桌面构建链接本机 Qt，Android 构建链接 Android Qt；默认开启，可用 `-DMARKQML_ENABLE_MATH=OFF` 关闭块级数学公式渲染
 - CJK 友好的 cmark-gfm 分支（可选，默认启用）— 仓库内 overlay port `cmark-gfm-cjk`，通过 `-DMARKQML_USE_CMARK_CJK=OFF` 退回上游 cmark-gfm
 
 ### 2. 获取源码并构建
@@ -76,22 +76,22 @@ cmake -S . -B build -DMARKQML_USE_CMARK_CJK=OFF -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/
 }
 ```
 
-它刻意**不依赖 vcpkg 的 `qtbase`/`qtsvg`**：一个进程只能加载一份 Qt，而本工程链接的是本机安装的 Qt。port 在编译期把 `find_package(Qt6)` 指向本机 Qt，产物再回到 vcpkg 安装树：
+它刻意**不依赖 vcpkg 的 `qtbase`/`qtsvg`**：一个进程只能加载一份 Qt，而本工程链接的是本机安装的 Qt。port 在编译期把 `find_package(Qt6)` 指向目标平台对应的 Qt（桌面本机 Qt，Android 用 Android Qt 前缀），产物再回到 vcpkg 安装树：
 
 ```
   vcpkg.json ─feature:math─▶ jkqtplotter port（仓库内）
                                     │ 编译期 find_package(Qt6)
                                     ▼
-                          本机 Qt 6.8.3（msvc2022_64）
+                          目标平台 Qt 6.8.3（桌面 msvc2022_64 / Android android_arm64_v8a）
                                     │ 产出
                                     ▼
                       vcpkg_installed/…/JKQTMathText6
-                                    │ POST_BUILD
+                                    │ POST_BUILD（仅 Windows）
                                     ▼
                             构建目录（JKQT*.dll 就位）
 ```
 
-图里四段依次是：feature 拉起 port、port 用本机 Qt 编译、产物进入 vcpkg 安装树、构建时自动把 DLL 拷到输出目录。
+图里四段依次是：feature 拉起 port、port 用目标平台 Qt 编译、产物进入 vcpkg 安装树、Windows 构建时自动把 DLL 拷到输出目录；Android 下 vcpkg 三元组默认静态链接，库直接并进 app 的 `.so`。
 
 开关与限制：
 
@@ -103,11 +103,11 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE_MATH=OFF
 ```
 
-- 首次构建同时产出 release + debug 两份，耗时与安装体积约翻倍；消费工程按自身构建类型链接对应的一份
-- Qt 前缀不写死在 port 里：`CMakeLists.txt` 会从 kit 的 `CMAKE_PREFIX_PATH` 生成构建目录下的 overlay triplet（名字按平台/架构推导：`x64-windows`、`arm64-windows`、`x64-linux`、`arm64-linux` 等；内容先 `include` 该 vcpkg 实例的内置三元组，再叠加 `LOCAL_QT_PREFIX`），port 从 triplet 读前缀；换机器或换 Qt 只改 kit，portfile 的默认值仅作兜底
+- 首次构建同时产出 release + debug 两份，耗时与安装体积约翻倍；消费工程按自身构建类型链接对应的一份；Android 三元组是静态链接，只产出一份 `.a`
+- Qt 前缀不写死在 port 里：`CMakeLists.txt` 会从 kit 的 `CMAKE_PREFIX_PATH` 生成构建目录下的 overlay triplet（名字按平台/架构推导：`x64-windows`、`arm64-windows`、`arm64-android`、`x64-linux` 等；内容先 `include` 该 vcpkg 实例的内置三元组，再叠加 `LOCAL_QT_PREFIX`），port 从 triplet 读前缀；换机器或换 Qt 只改 kit，portfile 的默认值仅作兜底
 - 换 Qt 版本后二进制缓存不会失效：删掉构建目录下的 `vcpkg_installed` 再重新配置
 - 没有本机 Qt 就编不了本工程；只想跳过这个依赖时配置 `-DMARKQML_ENABLE_MATH=OFF`
-- Android 构建：数学后端自动关闭（JKQtPlotter 依赖桌面 Qt），cmark-gfm 按 `arm64-android` 等三元组装成静态库
+- Android 构建：数学后端与桌面同样开启；`jkqtplotter` 用 `arm64-android`（或对应 ABI）三元组交叉编译成静态库，`cmark-gfm` 同样静态链接，最终都并进 `libappMarkQml_<abi>.so`
 
 #### 构建方式
 
@@ -234,7 +234,8 @@ PATH=D:/temp/bin;%PATH%
 
 **Android**：
 
-- Android 没有 DLL 概念，对应的是 `.so` 共享库（`libRenderMark.so`、`libcmark-gfm.so` 等）
+- Android 没有 DLL 概念，对应的是 `.so` 共享库；RenderMark 及其 QML 插件是 `.so`（`libRenderMark_<abi>.so`、`libRenderMarkplugin_<abi>.so`）
+- `cmark-gfm` 与 `JKQTMathText` 在 Android 三元组下是**静态库**，已直接并进 `libappMarkQml_<abi>.so`
 - 这些 `.so` 文件由 `androiddeployqt` / Gradle 自动打包到 APK 的 `libs/<abi>/` 目录下
 - **不需要手动配置路径**，Qt 的 Android 部署机制会自动处理
 

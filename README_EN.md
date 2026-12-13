@@ -13,7 +13,7 @@ A native **Qt 6 + QML** Markdown renderer powered by `cmark-gfm`. It parses Mark
 - Qt 6.8+
 - CMake 3.16+
 - cmark-gfm (with extensions) — **managed via vcpkg**
-- JKQTMathText (optional) — provided by the in-repo `jkqtplotter` overlay port, built against **your local Qt**; enabled by default, disable block-formula rendering with `-DMARKQML_ENABLE_MATH=OFF`
+- JKQTMathText (optional) — provided by the in-repo `jkqtplotter` overlay port, built against your local Qt on desktop and the Android Qt on Android; enabled by default, disable block-formula rendering with `-DMARKQML_ENABLE_MATH=OFF`
 - CJK-friendly cmark-gfm fork (optional, enabled by default) — in-repo overlay port `cmark-gfm-cjk`; pass `-DMARKQML_USE_CMARK_CJK=OFF` to fall back to upstream cmark-gfm
 
 ### 2. Get the Source and Build
@@ -76,22 +76,22 @@ cmake -S . -B build -DMARKQML_USE_CMARK_CJK=OFF -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/
 }
 ```
 
-The port deliberately does **not** depend on vcpkg's `qtbase`/`qtsvg`: a process can only load one Qt build, and this project links the Qt installed on your machine. At build time the port points `find_package(Qt6)` at that local Qt, and the artifacts go back into the vcpkg install tree:
+The port deliberately does **not** depend on vcpkg's `qtbase`/`qtsvg`: a process can only load one Qt build, and this project links the Qt installed on your machine. At build time the port points `find_package(Qt6)` at the Qt for the target platform (local desktop Qt, or the Android Qt prefix for Android builds), and the artifacts go back into the vcpkg install tree:
 
 ```
   vcpkg.json ─feature:math─▶ jkqtplotter port (in repo)
                                     │ find_package(Qt6)
                                     ▼
-                            local Qt 6.8.3 (msvc2022_64)
+                target-platform Qt 6.8.3 (desktop msvc2022_64 / Android android_arm64_v8a)
                                     │ artifacts
                                     ▼
                       vcpkg_installed/…/JKQTMathText6
-                                    │ POST_BUILD
+                                    │ POST_BUILD (Windows only)
                                     ▼
                             build dir (JKQT*.dll in place)
 ```
 
-The four stages are: the feature pulls the port in, the port builds against your local Qt, the artifacts land in the vcpkg install tree, and the build copies the DLLs next to the executable.
+The four stages are: the feature pulls the port in, the port builds against the target platform's Qt, the artifacts land in the vcpkg install tree, and on Windows the build copies the DLLs next to the executable. Android triplets link statically, so the libraries are folded into the app's `.so`.
 
 Switches and limits:
 
@@ -103,11 +103,11 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE_MATH=OFF
 ```
 
-- The first build produces both release and debug, roughly doubling build time and install size; consumers link the configuration matching their build type
-- The Qt prefix is not hardcoded in the port: `CMakeLists.txt` generates an overlay triplet under the build directory from the kit's `CMAKE_PREFIX_PATH` (name derived from platform/arch: `x64-windows`, `arm64-windows`, `x64-linux`, `arm64-linux`, ...; it `include`s the matching built-in triplet and appends `LOCAL_QT_PREFIX`), and the port reads the prefix from it; changing machines or Qt versions only touches the kit. The default in the portfile is a last-resort fallback
+- The first build produces both release and debug, roughly doubling build time and install size; consumers link the configuration matching their build type. Android triplets link statically and produce a single `.a`
+- The Qt prefix is not hardcoded in the port: `CMakeLists.txt` generates an overlay triplet under the build directory from the kit's `CMAKE_PREFIX_PATH` (name derived from platform/arch: `x64-windows`, `arm64-windows`, `arm64-android`, `x64-linux`, ...; it `include`s the matching built-in triplet and appends `LOCAL_QT_PREFIX`), and the port reads the prefix from it; changing machines or Qt versions only touches the kit. The default in the portfile is a last-resort fallback
 - The binary cache does not invalidate when Qt changes; delete `vcpkg_installed` in the build directory and reconfigure
 - Without a local Qt this project cannot be built; use `-DMARKQML_ENABLE_MATH=OFF` only to skip this dependency
-- Android builds: the math backend is disabled automatically (JKQtPlotter needs a desktop Qt), and cmark-gfm is built as a static library for the `arm64-android` style triplet
+- Android builds: the math backend is enabled just like on desktop; `jkqtplotter` is cross-compiled as a static library for `arm64-android` (or the matching ABI triplet), `cmark-gfm` is static as well, and both are linked into `libappMarkQml_<abi>.so`
 
 #### How the build is wired
 
@@ -234,7 +234,8 @@ PATH=D:/temp/bin;%PATH%
 
 **Android**:
 
-- Android does not use DLLs; the equivalent is `.so` shared libraries (`libRenderMark.so`, `libcmark-gfm.so`, etc.)
+- Android does not use DLLs; the equivalent is `.so` shared libraries. RenderMark and its QML plugin are `.so` files (`libRenderMark_<abi>.so`, `libRenderMarkplugin_<abi>.so`)
+- `cmark-gfm` and `JKQTMathText` are **static libraries** on Android and are already folded into `libappMarkQml_<abi>.so`
 - These `.so` files are automatically packaged into the APK's `libs/<abi>/` directory by `androiddeployqt` / Gradle
 - **No manual path configuration is required** — Qt's Android deployment mechanism handles this automatically
 

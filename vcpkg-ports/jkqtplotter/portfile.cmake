@@ -24,9 +24,17 @@ vcpkg_from_github(
 # 不设置 VCPKG_BUILD_TYPE：x64-windows 默认同时准备 release 与 debug，
 # 消费工程按自身配置链接对应的一份。
 
+# NDK 工具链把 find_package 限制在 CMAKE_FIND_ROOT_PATH 内；Android 目标必须把
+# 本地 Qt 前缀显式加进根路径，否则 CMAKE_PREFIX_PATH 里的 Qt 不会被搜索。
+set(_jkqtplotter_android_qt_root "")
+if(VCPKG_TARGET_IS_ANDROID)
+    set(_jkqtplotter_android_qt_root "-DCMAKE_FIND_ROOT_PATH=${LOCAL_QT_PREFIX}")
+endif()
+
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
+        ${_jkqtplotter_android_qt_root}
         -DCMAKE_PREFIX_PATH=${LOCAL_QT_PREFIX}
         -DJKQtPlotter_BUILD_LIB_JKQTPLOTTER=OFF
         -DJKQtPlotter_BUILD_LIB_JKQTFASTPLOTTER=OFF
