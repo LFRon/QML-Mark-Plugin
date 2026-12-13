@@ -4,6 +4,14 @@ cmake_minimum_required(VERSION 3.16)
 # 反斜杠路径会被 CMake 当成非法转义而报错。改由本文件自己引入 vcpkg。
 set(QT_CREATOR_SKIP_VCPKG_SETUP ON CACHE BOOL "" FORCE)
 
+# 数学渲染的 jkqtplotter port 用本机 Qt 编译（见 vcpkg-ports/jkqtplotter）。Qt Creator
+# 不会传 VCPKG_MANIFEST_FEATURES，这里在该 Qt 存在时默认开启 math feature，否则不拉起
+# 这个依赖，避免没有本机 Qt 的机器配置失败。
+if(NOT DEFINED VCPKG_MANIFEST_FEATURES
+   AND EXISTS "C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/Qt6Config.cmake")
+    set(VCPKG_MANIFEST_FEATURES "math" CACHE STRING "Enable jkqtplotter for math rendering")
+endif()
+
 # vcpkg 路径因机器而异：已由 toolchain 启用时直接复用，否则只在文件实际存在时引入；
 # 都找不到就交给系统 find_package 解析依赖。Qt 自带实例排在最前：VS 的 vcvars64.bat
 # 会把 VCPKG_ROOT 覆盖成 VS 捆绑的 vcpkg，而那份实例要求 manifest 带 baseline。
@@ -32,16 +40,10 @@ project(MarkQml VERSION 1.1.0 LANGUAGES CXX)
 
 find_package(Qt6 REQUIRED COMPONENTS Quick)
 
-# Optional native math renderer: JKQTMathText from JKQtPlotter.
-set(JKQTMATH_TEXT_ROOT "" CACHE PATH "Install prefix of JKQTMathText (JKQtPlotter)")
+# Optional native math renderer: JKQTMathText, provided by the jkqtplotter port
+# (vcpkg-ports/jkqtplotter) which is built against the local Qt installation.
 set(RENDERMARK_ENABLE_MATH_TEXT OFF)
-if(JKQTMATH_TEXT_ROOT)
-    find_package(JKQTMathText6 CONFIG REQUIRED
-        PATHS "${JKQTMATH_TEXT_ROOT}/lib/cmake/JKQTPlotter6"
-        NO_DEFAULT_PATH)
-else()
-    find_package(JKQTMathText6 CONFIG QUIET)
-endif()
+find_package(JKQTMathText6 CONFIG QUIET)
 if(TARGET JKQTPlotter::JKQTMathText)
     set(RENDERMARK_ENABLE_MATH_TEXT ON)
     message(STATUS "RenderMark: JKQTMathText enabled")
