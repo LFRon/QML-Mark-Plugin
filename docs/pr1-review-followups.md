@@ -53,26 +53,24 @@ qmltestrunner -input tests/tst_render_mark.qml \
 
 ## 五、数学渲染说明
 
-本地构建已启用 JKQTMathText：JKQtPlotter 5.0.0 源码编译安装于 `D:/app/JKQtPlotter`，MarkQml 构建档案使用 `-DJKQTMATH_TEXT_ROOT=D:/app/JKQtPlotter`，`RENDERMARK_ENABLE_MATH_TEXT` 已生效。运行时需要的 `JKQTCommon6.dll`、`JKQTMath6.dll`、`JKQTMathText6.dll` 已复制到构建输出目录。
+数学渲染依赖已改由 vcpkg 管理：仓库内 overlay port `vcpkg-ports/jkqtplotter`（钉 `9e9f0af`，即 5.0.0 快照）用本机 Qt 编译，`vcpkg.json` 的 `math` feature 拉起它，`MARKQML_ENABLE_MATH`（默认 ON）控制开关。运行时 DLL 由 POST_BUILD 自动部署，不再手工拷贝。
 
-本机复现用的 JKQtPlotter 编译参数（源码 `D:/app/JKQtPlotter-source`，构建目录 `D:/app/JKQtPlotter-build`）：
+```
+  数学渲染依赖来源
+  ├─ vcpkg-ports/jkqtplotter  ← 仓库内 overlay port，用本机 Qt 编译
+  ├─ vcpkg.json feature math  ← 默认开启，MARKQML_ENABLE_MATH 控制
+  └─ POST_BUILD 部署          ← JKQT*.dll 进构建目录
+```
+
+portfile 用的是本机手工编译时的同一组参数，对照关系如下：
 
 ```text
--G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
--DJKQtPlotter_BUILD_EXAMPLES=OFF -DJKQtPlotter_BUILD_TOOLS=OFF -DJKQtPlotter_BUILD_TESTS=OFF
--DJKQtPlotter_BUILD_LIB_JKQTPLOTTER=OFF -DJKQtPlotter_BUILD_LIB_JKQTFASTPLOTTER=OFF
--DJKQtPlotter_BUILD_DECORATE_LIBNAMES_WITH_BUILDTYPE=OFF
--DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
--DCMAKE_INSTALL_PREFIX=D:/app/JKQtPlotter
+Release / 共享库 / Ninja                ← vcpkg 三元组 x64-windows 提供
+-DJKQtPlotter_BUILD_EXAMPLES=OFF 等     ← portfile 的 OPTIONS
+-DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/...     ← portfile 的 LOCAL_QT_PREFIX
 ```
 
-其他机器重新启用：先按上面的方式用本机 Qt 编译安装 JKQtPlotter，配置时传入同一参数：
-
-```bash
--DJKQTMATH_TEXT_ROOT=<JKQtPlotter 安装前缀>
-```
-
-`CMakeLists.txt` 会在找到 `JKQTMathText6` 后定义 `RENDERMARK_ENABLE_MATH_TEXT` 并链接 `JKQTPlotter::JKQTMathText`。
+换机器时改 portfile 里的 `LOCAL_QT_PREFIX`。旧做法（源码安装到 `D:/app/JKQtPlotter` 并传 `-DJKQTMATH_TEXT_ROOT`）已移除；`CMakeLists.txt` 现在只做 `find_package(JKQTMathText6 CONFIG QUIET)`，找到后定义 `RENDERMARK_ENABLE_MATH_TEXT` 并链接 `JKQTPlotter::JKQTMathText`。
 
 ## 六、CJK 友好的 cmark-gfm 接入
 

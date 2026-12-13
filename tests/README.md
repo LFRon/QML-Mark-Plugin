@@ -35,11 +35,17 @@ qmltestrunner -input tests/tst_render_mark.qml
 The tests use only the public `RenderMark` QML module and do not require a
 display (`QT_QPA_PLATFORM=offscreen` works).
 
-For a build configured with `JKQTMATH_TEXT_ROOT`, add the JKQTMathText runtime
-directory to `LD_LIBRARY_PATH` as well:
+`tests/tst_render_math.qml` needs the JKQTMathText runtime. The build now deploys
+`JKQTCommon6.dll` / `JKQTMathText6.dll` (provided by the `jkqtplotter` vcpkg
+port) next to the build output, so put the build directory on the loader path
+(`PATH` on Windows, `LD_LIBRARY_PATH` on Linux/macOS) and run it like the other
+suites:
 
 ```bash
 QML2_IMPORT_PATH="$PWD/build" \
-LD_LIBRARY_PATH="$PWD/build/RenderMark:$PWD/build:/path/to/jkqtmathtext/lib" \
+PATH="$PWD/build:$PATH" \
 qmltestrunner -input tests/tst_render_math.qml
 ```
+
+If the math dependency was disabled (`-DMARKQML_ENABLE_MATH=OFF`), skip this
+suite — formulas fall back to plain text and the assertions will not match.

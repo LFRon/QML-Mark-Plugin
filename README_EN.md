@@ -13,8 +13,8 @@ A native **Qt 6 + QML** Markdown renderer powered by `cmark-gfm`. It parses Mark
 - Qt 6.8+
 - CMake 3.16+
 - cmark-gfm (with extensions) — **managed via vcpkg**
-- JKQTMathText (optional) — enable block-formula rendering with `-DJKQTMATH_TEXT_ROOT=/path/to/prefix`
-- CJK-friendly cmark-gfm fork (optional) — enable CJK emphasis parsing with `-DCMARK_GFM_CJK_ROOT=/path/to/prefix`
+- JKQTMathText (optional) — provided by the in-repo `jkqtplotter` overlay port, built against **your local Qt**; enabled by default, disable block-formula rendering with `-DMARKQML_ENABLE_MATH=OFF`
+- CJK-friendly cmark-gfm fork (optional) — that fork is not on vcpkg, so it is wired in manually with `-DCMARK_GFM_CJK_ROOT=/path/to/prefix`
 
 ### 2. Get the Source and Build
 
@@ -23,72 +23,75 @@ This project uses [vcpkg](https://github.com/microsoft/vcpkg) as the C++ depende
 ```json
 {
   "name": "markqml",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "dependencies": [
     "cmark-gfm"
-  ]
+  ],
+  "features": {
+    "math": {
+      "description": "Native math rendering via JKQTMathText",
+      "dependencies": [
+        "jkqtplotter"
+      ]
+    }
+  }
 }
 ```
 
 The vcpkg port for `cmark-gfm` automatically pulls the core library and all extensions (table, strikethrough, autolinks, tagfilter, tasklist); there is no need to declare extensions separately in `vcpkg.json`.
 
-#### Qt Creator vcpkg Plugin (Default)
+#### Math dependency: the jkqtplotter overlay port
 
-This project assumes by default that you have installed and configured the [vcpkg plugin](https://doc.qt.io/qtcreator/creator-vcpkg.html) in **Qt Creator**. The plugin automatically recognizes the `vcpkg.json` in the project root and downloads and integrates dependencies in the background, without requiring you to manually specify `CMAKE_TOOLCHAIN_FILE` on the CMake command line.
+`jkqtplotter` is not in the official vcpkg registry. It lives in this repository as an overlay port (`vcpkg-ports/jkqtplotter`), mounted by `vcpkg-configuration.json`:
 
-#### Option 1: vcpkg Manifest Mode (Command Line / No Plugin)
-
-If you are not using the Qt Creator vcpkg plugin and don't want to pass `-DCMAKE_TOOLCHAIN_FILE` every time on the command line, you can add the following directly at the top of `CMakeLists.txt`:
-
-```cmake
-include(${CMAKE_CURRENT_SOURCE_DIR}/vcpkg/scripts/buildsystems/vcpkg.cmake)
+```json
+{
+  "overlay-ports": ["./vcpkg-ports"]
+}
 ```
 
-> Replace the path with the actual location of your local vcpkg repository.
+The port deliberately does **not** depend on vcpkg's `qtbase`/`qtsvg`: a process can only load one Qt build, and this project links the Qt installed on your machine. At build time the port points `find_package(Qt6)` at that local Qt, and the artifacts go back into the vcpkg install tree:
 
-Or, specify the toolchain explicitly at build time:
+```
+  vcpkg.json ─feature:math─▶ jkqtplotter port (in repo)
+                                    │ find_package(Qt6)
+                                    ▼
+                            local Qt 6.8.3 (msvc2022_64)
+                                    │ artifacts
+                                    ▼
+                      vcpkg_installed/…/JKQTMathText6
+                                    │ POST_BUILD
+                                    ▼
+                            build dir (JKQT*.dll in place)
+```
+
+The four stages are: the feature pulls the port in, the port builds against your local Qt, the artifacts land in the vcpkg install tree, and the build copies the DLLs next to the executable.
+
+Switches and limits:
 
 ```bash
-# 1. Clone vcpkg (if not already cloned)
-git clone https://github.com/microsoft/vcpkg.git
-cd vcpkg
-.\bootstrap-vcpkg.bat    # Windows
-# ./bootstrap-vcpkg.sh   # Linux / macOS
+# Enabled by default (MARKQML_ENABLE_MATH=ON)
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 
-# 2. Build from project root (CMake will automatically read vcpkg.json and install dependencies)
-cd /path/to/MarkQml
-mkdir build && cd build
-cmake .. -DCMAKE_TOOLCHAIN_FILE=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake
-cmake --build . --config Release
+# Fall back to plain-text formulas
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE_MATH=OFF
 ```
 
-In Qt Creator, you can add the following under **Projects → Build → CMake → Initial CMake parameters**:
+- Release only: your local Qt ships no debug libraries, and the portfile sets `VCPKG_BUILD_TYPE release`
+- Tied to a Qt path: `LOCAL_QT_PREFIX` in the portfile defaults to `C:/Qt/6.8.3/msvc2022_64`; change it for another Qt version or location
+- The binary cache does not invalidate when Qt changes; delete `vcpkg_installed` in the build directory and reconfigure
+- Without a local Qt this project cannot be built; use `-DMARKQML_ENABLE_MATH=OFF` only to skip this dependency
 
-```
--DCMAKE_TOOLCHAIN_FILE:STRING=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake
-```
+#### How the build is wired
 
-#### Option 2: Manual vcpkg Installation
+`CMakeLists.txt` includes vcpkg itself (preferring Qt's bundled `C:/Qt/Tools/vcpkg`, then `$ENV{VCPKG_ROOT}`), so neither the command line nor Qt Creator needs `CMAKE_TOOLCHAIN_FILE`. Qt Creator's own vcpkg auto-setup is skipped via `QT_CREATOR_SKIP_VCPKG_SETUP`: its generated toolchain copies `ANDROID_NDK_HOME` verbatim, and a backslash path makes CMake fail on an invalid escape.
 
 ```bash
-vcpkg install cmark-gfm
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+cmake --build build
 ```
 
-After installation, you still need to specify `CMAKE_TOOLCHAIN_FILE` in the CMake configuration.
-
-#### Build Command Examples
-
-```bash
-# Windows (Visual Studio 2022)
-mkdir build && cd build
-cmake .. -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake -G "Visual Studio 17 2022"
-cmake --build . --config Release
-
-# Linux / macOS
-mkdir build && cd build
-cmake .. -DCMAKE_TOOLCHAIN_FILE=~/vcpkg/scripts/buildsystems/vcpkg.cmake
-cmake --build .
-```
+In Qt Creator, just open the project and configure. On non-Windows hosts there is no bundled Qt vcpkg instance, so set `VCPKG_ROOT` to your own vcpkg.
 
 ### 3. Install RenderMark
 
@@ -109,7 +112,9 @@ D:/temp/
 ├── bin/                          # .exe + .dll (runtime)
 │   ├── RenderMark.dll
 │   ├── cmark-gfm.dll
-│   └── cmark-gfm-extensions.dll
+│   ├── cmark-gfm-extensions.dll
+│   ├── JKQTCommon6.dll           # only with math rendering enabled
+│   └── JKQTMathText6.dll         # only with math rendering enabled
 ├── lib/
 │   ├── RenderMark.lib            # Windows import library
 │   ├── cmake/RenderMark/         # find_package configuration
@@ -117,7 +122,7 @@ D:/temp/
 └── include/RenderMark/           # C++ headers
 ```
 
-> Note: The cmark-gfm libraries are bundled with RenderMark, so external projects **do not need to install cmark-gfm separately**.
+> Note: The cmark-gfm libraries are bundled with RenderMark, so external projects **do not need to install cmark-gfm separately**; with math rendering enabled, the two JKQT DLLs are bundled as well.
 
 ### 4. Use in Another Qt Project
 

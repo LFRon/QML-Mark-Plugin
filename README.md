@@ -13,8 +13,8 @@
 - Qt 6.8+
 - CMake 3.16+
 - cmark-gfm（含 extensions）— **通过 vcpkg 管理**
-- JKQTMathText（可选）— 通过 `-DJKQTMATH_TEXT_ROOT=/path/to/prefix` 启用块级数学公式渲染
-- CJK 友好的 cmark-gfm 分支（可选）— 通过 `-DCMARK_GFM_CJK_ROOT=/path/to/prefix` 启用中文强调语法
+- JKQTMathText（可选）— 由仓库内 overlay port `jkqtplotter` 提供，构建时链接**本机 Qt**；默认开启，可用 `-DMARKQML_ENABLE_MATH=OFF` 关闭块级数学公式渲染
+- CJK 友好的 cmark-gfm 分支（可选）— 该 fork 不在 vcpkg 上，通过 `-DCMARK_GFM_CJK_ROOT=/path/to/prefix` 手动接入中文强调语法
 
 ### 2. 获取源码并构建
 
@@ -23,72 +23,75 @@
 ```json
 {
   "name": "markqml",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "dependencies": [
     "cmark-gfm"
-  ]
+  ],
+  "features": {
+    "math": {
+      "description": "Native math rendering via JKQTMathText",
+      "dependencies": [
+        "jkqtplotter"
+      ]
+    }
+  }
 }
 ```
 
 `cmark-gfm` 的 vcpkg port 会自动拉取核心库以及所有扩展（table、strikethrough、autolinks、tagfilter、tasklist），无需在 `vcpkg.json` 中单独声明 extensions。
 
-#### Qt Creator vcpkg 插件（默认方式）
+#### 数学渲染依赖：jkqtplotter overlay port
 
-本项目默认假设你在 **Qt Creator** 中已安装并配置了 [vcpkg 插件](https://doc.qt.io/qtcreator/creator-vcpkg.html)。插件会自动识别项目根目录的 `vcpkg.json`，并在后台完成依赖的下载与集成，无需在 CMake 命令行中手动指定 `CMAKE_TOOLCHAIN_FILE`。
+`jkqtplotter` 不在 vcpkg 官方 registry 里，而是仓库内的 overlay port（`vcpkg-ports/jkqtplotter`），由 `vcpkg-configuration.json` 挂载：
 
-#### 方式一：使用 vcpkg 清单模式（命令行 / 无插件时）
-
-如果你没有使用 Qt Creator 的 vcpkg 插件，也不想每次都在命令行中传入 `-DCMAKE_TOOLCHAIN_FILE`，可以直接在 `CMakeLists.txt` 顶部加入：
-
-```cmake
-include(${CMAKE_CURRENT_SOURCE_DIR}/vcpkg/scripts/buildsystems/vcpkg.cmake)
+```json
+{
+  "overlay-ports": ["./vcpkg-ports"]
+}
 ```
 
-> 请将路径替换为你本地 vcpkg 仓库的实际位置。
+它刻意**不依赖 vcpkg 的 `qtbase`/`qtsvg`**：一个进程只能加载一份 Qt，而本工程链接的是本机安装的 Qt。port 在编译期把 `find_package(Qt6)` 指向本机 Qt，产物再回到 vcpkg 安装树：
 
-或者，在构建时显式指定 toolchain：
+```
+  vcpkg.json ─feature:math─▶ jkqtplotter port（仓库内）
+                                    │ 编译期 find_package(Qt6)
+                                    ▼
+                          本机 Qt 6.8.3（msvc2022_64）
+                                    │ 产出
+                                    ▼
+                      vcpkg_installed/…/JKQTMathText6
+                                    │ POST_BUILD
+                                    ▼
+                            构建目录（JKQT*.dll 就位）
+```
+
+图里四段依次是：feature 拉起 port、port 用本机 Qt 编译、产物进入 vcpkg 安装树、构建时自动把 DLL 拷到输出目录。
+
+开关与限制：
 
 ```bash
-# 1. 克隆 vcpkg（如尚未克隆）
-git clone https://github.com/microsoft/vcpkg.git
-cd vcpkg
-.\bootstrap-vcpkg.bat    # Windows
-# ./bootstrap-vcpkg.sh   # Linux / macOS
+# 默认开启（MARKQML_ENABLE_MATH=ON）
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 
-# 2. 在项目根目录构建（CMake 会自动读取 vcpkg.json 并安装依赖）
-cd /path/to/MarkQml
-mkdir build && cd build
-cmake .. -DCMAKE_TOOLCHAIN_FILE=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake
-cmake --build . --config Release
+# 退回纯文本公式渲染
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE_MATH=OFF
 ```
 
-在 Qt Creator 中，可在 **Projects → Build → CMake → Initial CMake parameters** 中添加：
+- 只产出 Release：本机 Qt 没有 debug 库，portfile 里设了 `VCPKG_BUILD_TYPE release`
+- 绑定 Qt 路径：portfile 的 `LOCAL_QT_PREFIX` 默认 `C:/Qt/6.8.3/msvc2022_64`，换 Qt 版本或安装位置要改这一项
+- 换 Qt 版本后二进制缓存不会失效：删掉构建目录下的 `vcpkg_installed` 再重新配置
+- 没有本机 Qt 就编不了本工程；只想跳过这个依赖时配置 `-DMARKQML_ENABLE_MATH=OFF`
 
-```
--DCMAKE_TOOLCHAIN_FILE:STRING=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake
-```
+#### 构建方式
 
-#### 方式二：手动通过 vcpkg 安装
+项目在 `CMakeLists.txt` 顶部自行引入 vcpkg（优先 Qt 自带的 `C:/Qt/Tools/vcpkg`，其次 `$ENV{VCPKG_ROOT}`），命令行和 Qt Creator 都不必再传 `CMAKE_TOOLCHAIN_FILE`。Qt Creator 自带的 vcpkg 自动配置被 `QT_CREATOR_SKIP_VCPKG_SETUP` 跳过——它生成的 toolchain 会把 `ANDROID_NDK_HOME` 原样写进去，反斜杠路径会让 CMake 报非法转义。
 
 ```bash
-vcpkg install cmark-gfm
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+cmake --build build
 ```
 
-安装完成后，同样需要在 CMake 配置中指定 `CMAKE_TOOLCHAIN_FILE`。
-
-#### 构建命令示例
-
-```bash
-# Windows (Visual Studio 2022)
-mkdir build && cd build
-cmake .. -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake -G "Visual Studio 17 2022"
-cmake --build . --config Release
-
-# Linux / macOS
-mkdir build && cd build
-cmake .. -DCMAKE_TOOLCHAIN_FILE=~/vcpkg/scripts/buildsystems/vcpkg.cmake
-cmake --build .
-```
+Qt Creator 里直接打开项目配置构建即可。非 Windows 环境没有 Qt 自带实例，需要先设 `VCPKG_ROOT` 指向自己的 vcpkg。
 
 ### 3. 安装 RenderMark
 
@@ -109,7 +112,9 @@ D:/temp/
 ├── bin/                          # .exe + .dll（运行时）
 │   ├── RenderMark.dll
 │   ├── cmark-gfm.dll
-│   └── cmark-gfm-extensions.dll
+│   ├── cmark-gfm-extensions.dll
+│   ├── JKQTCommon6.dll           # 仅在启用数学渲染时
+│   └── JKQTMathText6.dll         # 仅在启用数学渲染时
 ├── lib/
 │   ├── RenderMark.lib            # Windows import library
 │   ├── cmake/RenderMark/         # find_package 配置
@@ -117,7 +122,7 @@ D:/temp/
 └── include/RenderMark/           # C++ 头文件
 ```
 
-> 注：cmark-gfm 的库文件已随 RenderMark 一起打包安装，外部项目**无需自行安装 cmark-gfm**。
+> 注：cmark-gfm 的库文件已随 RenderMark 一起打包安装，外部项目**无需自行安装 cmark-gfm**；启用数学渲染时 JKQT 的两个 DLL 同样随包安装。
 
 ### 4. 在其他 Qt 项目中使用
 
