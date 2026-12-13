@@ -1,12 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
 
+# Qt Creator 的 vcpkg 自动配置会把 ANDROID_NDK_HOME 原样写进生成的 toolchain 文件，
+# 反斜杠路径会被 CMake 当成非法转义而报错。改由本文件自己引入 vcpkg。
+set(QT_CREATOR_SKIP_VCPKG_SETUP ON CACHE BOOL "" FORCE)
+
 # vcpkg 路径因机器而异：已由 toolchain 启用时直接复用，否则只在文件实际存在时引入；
-# 都找不到就交给系统 find_package 解析依赖。
+# 都找不到就交给系统 find_package 解析依赖。Qt 自带实例排在最前：VS 的 vcvars64.bat
+# 会把 VCPKG_ROOT 覆盖成 VS 捆绑的 vcpkg，而那份实例要求 manifest 带 baseline。
 if(NOT VCPKG_TOOLCHAIN)
     set(_markqml_vcpkg_toolchain "")
     foreach(_candidate
-        "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
         "C:/Qt/Tools/vcpkg/scripts/buildsystems/vcpkg.cmake"
+        "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
         "C:/vcpkg/scripts/buildsystems/vcpkg.cmake"
         "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg/scripts/buildsystems/vcpkg.cmake"
         "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/vcpkg/scripts/buildsystems/vcpkg.cmake")
