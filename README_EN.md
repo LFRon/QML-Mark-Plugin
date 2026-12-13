@@ -107,6 +107,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE
 - The Qt prefix is not hardcoded in the port: `CMakeLists.txt` generates an overlay triplet under the build directory from the kit's `CMAKE_PREFIX_PATH` (name derived from platform/arch: `x64-windows`, `arm64-windows`, `x64-linux`, `arm64-linux`, ...; it `include`s the matching built-in triplet and appends `LOCAL_QT_PREFIX`), and the port reads the prefix from it; changing machines or Qt versions only touches the kit. The default in the portfile is a last-resort fallback
 - The binary cache does not invalidate when Qt changes; delete `vcpkg_installed` in the build directory and reconfigure
 - Without a local Qt this project cannot be built; use `-DMARKQML_ENABLE_MATH=OFF` only to skip this dependency
+- Android builds: the math backend is disabled automatically (JKQtPlotter needs a desktop Qt), and cmark-gfm is built as a static library for the `arm64-android` style triplet
 
 #### How the build is wired
 

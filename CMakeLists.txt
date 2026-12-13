@@ -4,16 +4,48 @@ cmake_minimum_required(VERSION 3.16)
 # 反斜杠路径会被 CMake 当成非法转义而报错。改由本文件自己引入 vcpkg。
 set(QT_CREATOR_SKIP_VCPKG_SETUP ON CACHE BOOL "" FORCE)
 
+# Android 判定必须在 project() 之前完成：那时 NDK toolchain 还没加载，ANDROID 与
+# CMAKE_SYSTEM_PROCESSOR 都还是宿主机信息，只能看 -DANDROID_ABI 与工具链文件名。
+set(_markqml_building_android FALSE)
+if(ANDROID OR DEFINED ANDROID_ABI OR CMAKE_TOOLCHAIN_FILE MATCHES "[Aa]ndroid")
+    set(_markqml_building_android TRUE)
+endif()
+
+# Android 的 vcpkg 三元组无法自动推导（会回退到宿主机 x64-windows），必须显式指定。
+if(_markqml_building_android AND NOT VCPKG_TARGET_TRIPLET)
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        set(_markqml_android_triplet "arm64-android")
+    elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+        set(_markqml_android_triplet "arm-neon-android")
+    elseif(ANDROID_ABI STREQUAL "x86")
+        set(_markqml_android_triplet "x86-android")
+    elseif(ANDROID_ABI STREQUAL "x86_64")
+        set(_markqml_android_triplet "x64-android")
+    else()
+        message(FATAL_ERROR
+            "MarkQml: unsupported ANDROID_ABI='${ANDROID_ABI}'; set VCPKG_TARGET_TRIPLET explicitly")
+    endif()
+    set(VCPKG_TARGET_TRIPLET "${_markqml_android_triplet}" CACHE STRING "vcpkg target triplet" FORCE)
+endif()
+
 # 依赖选择：cmark-gfm 用上游 port 还是仓库内的 CJK fork（两者互斥，安装的是同名包），
 # 以及是否启用原生数学渲染。选择结果通过 vcpkg manifest feature 传给 vcpkg。
 option(MARKQML_USE_CMARK_CJK "Use the CJK-friendly cmark-gfm fork (overlay port) instead of upstream" ON)
-option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" ON)
+# 数学后端依赖本机桌面 Qt，Android 交叉编译下不启用。
+if(_markqml_building_android)
+    option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" OFF)
+else()
+    option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" ON)
+endif()
 if(MARKQML_USE_CMARK_CJK)
     set(_markqml_manifest_features cmark-cjk)
 else()
     set(_markqml_manifest_features cmark)
 endif()
-if(MARKQML_ENABLE_MATH)
+if(MARKQML_ENABLE_MATH AND _markqml_building_android)
+    message(STATUS "MarkQml: math backend is not supported on Android; ignoring MARKQML_ENABLE_MATH")
+endif()
+if(MARKQML_ENABLE_MATH AND NOT _markqml_building_android)
     list(APPEND _markqml_manifest_features math)
 endif()
 # 以 option 为准：切换 option 后重新配置即可生效，不需要清缓存。
@@ -41,7 +73,13 @@ endif()
 # vcpkg 的 port 构建读不到父工程的 CMake 变量，也不继承自定义环境变量（实测被清空），
 # 唯一可靠通道是 overlay triplet。这里把 kit 传入的 Qt 前缀写进构建目录的 triplet：
 # 叠加在对应平台的内置三元组之上，port 里用 ${LOCAL_QT_PREFIX} 取。换机器 / 换 Qt 只改 kit。
-if(NOT VCPKG_OVERLAY_TRIPLETS AND NOT ANDROID
+# Android 下没有本机桌面 Qt 可对接，旧缓存里由宿主构建生成的 overlay triplet 要清掉，
+# 否则宿主的 x64-windows 三元组会被它遮蔽。
+if(_markqml_building_android AND VCPKG_OVERLAY_TRIPLETS MATCHES "/vcpkg-triplets$")
+    unset(VCPKG_OVERLAY_TRIPLETS CACHE)
+endif()
+
+if(NOT VCPKG_OVERLAY_TRIPLETS AND NOT _markqml_building_android
    AND NOT _markqml_vcpkg_toolchain STREQUAL "")
     set(_markqml_qt_prefix "")
     foreach(_candidate_prefix IN LISTS CMAKE_PREFIX_PATH)
@@ -157,10 +195,14 @@ if(RENDERMARK_ENABLE_MATH_TEXT)
         $<TARGET_FILE:JKQTPlotter6::JKQTCommon6>
         $<TARGET_FILE:JKQTPlotter6::JKQTMathText6>)
 endif()
-foreach(_dep libcmark-gfm libcmark-gfm-extensions)
-    get_target_property(_dep_type ${_dep} TYPE)
-    if(_dep_type STREQUAL "SHARED_LIBRARY")
-        list(APPEND _markqml_runtime_deps $<TARGET_FILE:${_dep}>)
+foreach(_dep libcmark-gfm libcmark-gfm-extensions
+              libcmark-gfm_static libcmark-gfm-extensions_static)
+    # Android 等静态三元组只导出 *_static 目标，部署阶段只关心共享库。
+    if(TARGET ${_dep})
+        get_target_property(_dep_type ${_dep} TYPE)
+        if(_dep_type STREQUAL "SHARED_LIBRARY")
+            list(APPEND _markqml_runtime_deps $<TARGET_FILE:${_dep}>)
+        endif()
     endif()
 endforeach()
 

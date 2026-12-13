@@ -1,10 +1,12 @@
-# 源码含 UTF-8 字符，MSVC 默认按本地代码页解析会触发 C4819（/WX 下变成错误）。
+# MSVC 专属：源码含 UTF-8 字符，默认按本地代码页解析会触发 C4819（/WX 下变成错误）。
 # 扩展库与核心库共用 CMARK_GFM_EXPORT，导出开关是 libcmark_gfm_EXPORTS；上游给扩展库
 # 设的 DEFINE_SYMBOL 是无效的 "cmark-gfm"，不补这个宏，tasklist.c 等会按 dllimport
-# 编译并报 C4273。
-string(APPEND VCPKG_C_FLAGS " /utf-8 /Dlibcmark_gfm_EXPORTS")
-# vcpkg 要求 VCPKG_C_FLAGS 与 VCPKG_CXX_FLAGS 同时设置或同时不设。
-string(APPEND VCPKG_CXX_FLAGS " /utf-8")
+# 编译并报 C4273。非 MSVC（Linux/Android clang）两个开关都不存在，必须跳过。
+if(VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_IS_MINGW)
+    string(APPEND VCPKG_C_FLAGS " /utf-8 /Dlibcmark_gfm_EXPORTS")
+    # vcpkg 要求 VCPKG_C_FLAGS 与 VCPKG_CXX_FLAGS 同时设置或同时不设。
+    string(APPEND VCPKG_CXX_FLAGS " /utf-8")
+endif()
 
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH

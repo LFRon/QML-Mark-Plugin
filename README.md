@@ -107,6 +107,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE
 - Qt 前缀不写死在 port 里：`CMakeLists.txt` 会从 kit 的 `CMAKE_PREFIX_PATH` 生成构建目录下的 overlay triplet（名字按平台/架构推导：`x64-windows`、`arm64-windows`、`x64-linux`、`arm64-linux` 等；内容先 `include` 该 vcpkg 实例的内置三元组，再叠加 `LOCAL_QT_PREFIX`），port 从 triplet 读前缀；换机器或换 Qt 只改 kit，portfile 的默认值仅作兜底
 - 换 Qt 版本后二进制缓存不会失效：删掉构建目录下的 `vcpkg_installed` 再重新配置
 - 没有本机 Qt 就编不了本工程；只想跳过这个依赖时配置 `-DMARKQML_ENABLE_MATH=OFF`
+- Android 构建：数学后端自动关闭（JKQtPlotter 依赖桌面 Qt），cmark-gfm 按 `arm64-android` 等三元组装成静态库
 
 #### 构建方式
 
