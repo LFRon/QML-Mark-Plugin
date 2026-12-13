@@ -1,8 +1,8 @@
 # RenderMark 功能巡览（PR #1）
 
 > 本文件用于手动验证 PR #1 新增的渲染能力。每节末尾的「预期」是验收标准。
-> 本地构建已启用 JKQTMathText（`D:/app/JKQtPlotter`），块级公式会原生排版；
-> 在其他机器上未启用数学后端时，公式会回退为文本显示，启用方法见 `docs/pr1-review-followups.md`。
+> 本地构建已启用 JKQTMathText（由 vcpkg 的 `jkqtplotter` overlay port 提供），
+> 块级公式会原生排版；未启用数学后端时公式回退为文本显示，开关见 `README.md`。
 
 ## 1. 标题层级
 
