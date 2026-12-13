@@ -104,7 +104,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE
 ```
 
 - The first build produces both release and debug, roughly doubling build time and install size; consumers link the configuration matching their build type
-- Tied to a Qt path: `LOCAL_QT_PREFIX` in the portfile defaults to `C:/Qt/6.8.3/msvc2022_64`; change it for another Qt version or location
+- The Qt prefix is not hardcoded in the port: `CMakeLists.txt` generates an overlay triplet (`vcpkg-triplets/x64-windows.cmake`) under the build directory from the kit's `CMAKE_PREFIX_PATH`, and the port reads `LOCAL_QT_PREFIX` from it; changing machines or Qt versions only touches the kit. The default in the portfile is a last-resort fallback
 - The binary cache does not invalidate when Qt changes; delete `vcpkg_installed` in the build directory and reconfigure
 - Without a local Qt this project cannot be built; use `-DMARKQML_ENABLE_MATH=OFF` only to skip this dependency
 

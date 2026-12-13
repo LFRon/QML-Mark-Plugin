@@ -1,12 +1,16 @@
-# 本 port 刻意不依赖 vcpkg 的 qtbase/qtsvg：同一进程只能加载一份 Qt，而本工程链接的是
-# 本机安装的 Qt 6.8.3（msvc2022_64）。构建时通过 CMAKE_PREFIX_PATH 让 find_package(Qt6)
-# 命中该前缀（JKQtPlotter 用的是 find_package(QT NAMES Qt6 Qt5)，不认 Qt6_DIR）。
-set(LOCAL_QT_PREFIX "C:/Qt/6.8.3/msvc2022_64" CACHE PATH "Qt prefix this port builds against")
+# 前缀来源：overlay triplet 的 LOCAL_QT_PREFIX（父工程生成，推荐）→ cache 变量 →
+# 本机默认值。vcpkg 的 port 构建不继承自定义环境变量，triplet 是唯一的跨进程通道。
+if(NOT LOCAL_QT_PREFIX)
+    set(LOCAL_QT_PREFIX "C:/Qt/6.8.3/msvc2022_64" CACHE PATH "Qt prefix this port builds against")
+endif()
 if(NOT EXISTS "${LOCAL_QT_PREFIX}/lib/cmake/Qt6/Qt6Config.cmake")
     message(FATAL_ERROR
-        "jkqtplotter: no Qt found at LOCAL_QT_PREFIX=${LOCAL_QT_PREFIX}. "
-        "This port builds against a local Qt installation by design; point "
-        "LOCAL_QT_PREFIX at your Qt msvc2022_64 prefix.")
+        "jkqtplotter: no Qt6 found at LOCAL_QT_PREFIX=${LOCAL_QT_PREFIX}.\n"
+        "This port builds against a local Qt by design. Set the prefix via:\n"
+        "  1. an overlay triplet: set(LOCAL_QT_PREFIX \"<qt prefix>\") "
+        "(and pass --overlay-triplets / VCPKG_OVERLAY_TRIPLETS)\n"
+        "  2. a cache variable with the same name\n"
+        "  3. the default value inside this portfile")
 endif()
 
 vcpkg_from_github(

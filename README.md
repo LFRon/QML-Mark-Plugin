@@ -104,7 +104,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE
 ```
 
 - 首次构建同时产出 release + debug 两份，耗时与安装体积约翻倍；消费工程按自身构建类型链接对应的一份
-- 绑定 Qt 路径：portfile 的 `LOCAL_QT_PREFIX` 默认 `C:/Qt/6.8.3/msvc2022_64`，换 Qt 版本或安装位置要改这一项
+- Qt 前缀不写死在 port 里：`CMakeLists.txt` 会从 kit 的 `CMAKE_PREFIX_PATH` 生成构建目录下的 overlay triplet（`vcpkg-triplets/x64-windows.cmake`），port 从 triplet 读 `LOCAL_QT_PREFIX`；换机器或换 Qt 只改 kit，portfile 的默认值仅作兜底
 - 换 Qt 版本后二进制缓存不会失效：删掉构建目录下的 `vcpkg_installed` 再重新配置
 - 没有本机 Qt 就编不了本工程；只想跳过这个依赖时配置 `-DMARKQML_ENABLE_MATH=OFF`
 
