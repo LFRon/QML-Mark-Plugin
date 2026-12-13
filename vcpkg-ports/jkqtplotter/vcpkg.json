@@ -1,0 +1,19 @@
+{
+  "name": "jkqtplotter",
+  "version": "5.0.0",
+  "description": "JKQtPlotter math libraries, built against a locally installed Qt instead of vcpkg's qtbase",
+  "license": "LGPL-2.1-or-later",
+  "dependencies": [
+    "cimg",
+    {
+      "name": "vcpkg-cmake",
+      "host": true,
+      "default-features": false
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true,
+      "default-features": false
+    }
+  ]
+}
