@@ -4,13 +4,21 @@ cmake_minimum_required(VERSION 3.16)
 # 反斜杠路径会被 CMake 当成非法转义而报错。改由本文件自己引入 vcpkg。
 set(QT_CREATOR_SKIP_VCPKG_SETUP ON CACHE BOOL "" FORCE)
 
-# 原生数学渲染：由 vcpkg 的 jkqtplotter feature 提供（该 port 用本机 Qt 编译，见
-# vcpkg-ports/jkqtplotter）。本工程本身就是 Qt 工程，默认开启；需要退回纯文本渲染时
-# 传 -DMARKQML_ENABLE_MATH=OFF。
+# 依赖选择：cmark-gfm 用上游 port 还是仓库内的 CJK fork（两者互斥，安装的是同名包），
+# 以及是否启用原生数学渲染。选择结果通过 vcpkg manifest feature 传给 vcpkg。
+option(MARKQML_USE_CMARK_CJK "Use the CJK-friendly cmark-gfm fork (overlay port) instead of upstream" ON)
 option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" ON)
-if(MARKQML_ENABLE_MATH AND NOT DEFINED VCPKG_MANIFEST_FEATURES)
-    set(VCPKG_MANIFEST_FEATURES "math" CACHE STRING "vcpkg manifest features enabled by MarkQml")
+if(MARKQML_USE_CMARK_CJK)
+    set(_markqml_manifest_features cmark-cjk)
+else()
+    set(_markqml_manifest_features cmark)
 endif()
+if(MARKQML_ENABLE_MATH)
+    list(APPEND _markqml_manifest_features math)
+endif()
+# 以 option 为准：切换 option 后重新配置即可生效，不需要清缓存。
+set(VCPKG_MANIFEST_FEATURES "${_markqml_manifest_features}"
+    CACHE STRING "vcpkg manifest features selected by MarkQml" FORCE)
 
 # vcpkg 路径因机器而异：已由 toolchain 启用时直接复用，否则只在文件实际存在时引入；
 # 都找不到就交给系统 find_package 解析依赖。Qt 自带实例排在最前：VS 的 vcvars64.bat
@@ -53,71 +61,10 @@ else()
     message(STATUS "RenderMark: JKQTMathText not found; math formulas will use the text fallback")
 endif()
 
-# Optional: build against the CJK-friendly cmark-gfm fork installed at this
-# prefix (for example cmark-gfm-cjk). When empty, the normal vcpkg/system
-# cmark-gfm package is used.
-set(CMARK_GFM_CJK_ROOT "" CACHE PATH "Install prefix of a CJK-friendly cmark-gfm fork")
-if(CMARK_GFM_CJK_ROOT)
-    find_path(CMARK_GFM_CJK_INCLUDE_DIR
-        NAMES cmark-gfm.h
-        PATHS "${CMARK_GFM_CJK_ROOT}/include"
-        NO_DEFAULT_PATH)
-    find_library(CMARK_GFM_CJK_LIBRARY
-        NAMES cmark-gfm
-        PATHS "${CMARK_GFM_CJK_ROOT}/lib" "${CMARK_GFM_CJK_ROOT}/lib64"
-        NO_DEFAULT_PATH)
-    find_library(CMARK_GFM_CJK_EXT_LIBRARY
-        NAMES cmark-gfm-extensions
-        PATHS "${CMARK_GFM_CJK_ROOT}/lib" "${CMARK_GFM_CJK_ROOT}/lib64"
-        NO_DEFAULT_PATH)
-    if(NOT CMARK_GFM_CJK_INCLUDE_DIR OR NOT CMARK_GFM_CJK_LIBRARY
-       OR NOT CMARK_GFM_CJK_EXT_LIBRARY)
-        message(FATAL_ERROR
-            "CMARK_GFM_CJK_ROOT must contain include/cmark-gfm.h and "
-            "lib(cmark-gfm, cmark-gfm-extensions)")
-    endif()
-    if(WIN32 AND EXISTS "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll")
-        # Windows 共享库：IMPORTED_LOCATION 指运行时 DLL，链接用 IMPORTED_IMPLIB。
-        add_library(libcmark-gfm SHARED IMPORTED)
-        set_target_properties(libcmark-gfm PROPERTIES
-            IMPORTED_IMPLIB "${CMARK_GFM_CJK_LIBRARY}"
-            IMPORTED_LOCATION "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll"
-            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}")
-        add_library(libcmark-gfm-extensions SHARED IMPORTED)
-        set_target_properties(libcmark-gfm-extensions PROPERTIES
-            IMPORTED_IMPLIB "${CMARK_GFM_CJK_EXT_LIBRARY}"
-            IMPORTED_LOCATION "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm-extensions.dll"
-            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
-            INTERFACE_LINK_LIBRARIES libcmark-gfm)
-    elseif(WIN32)
-        # Windows 静态库：cmark 头文件默认按 dllimport 声明，消费方需要静态宏。
-        add_library(libcmark-gfm STATIC IMPORTED)
-        set_target_properties(libcmark-gfm PROPERTIES
-            IMPORTED_LOCATION "${CMARK_GFM_CJK_LIBRARY}"
-            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
-            INTERFACE_COMPILE_DEFINITIONS "CMARK_GFM_STATIC_DEFINE")
-        add_library(libcmark-gfm-extensions STATIC IMPORTED)
-        set_target_properties(libcmark-gfm-extensions PROPERTIES
-            IMPORTED_LOCATION "${CMARK_GFM_CJK_EXT_LIBRARY}"
-            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
-            INTERFACE_COMPILE_DEFINITIONS
-                "CMARK_GFM_STATIC_DEFINE;CMARK_GFM_EXTENSIONS_STATIC_DEFINE"
-            INTERFACE_LINK_LIBRARIES libcmark-gfm)
-    else()
-        add_library(libcmark-gfm SHARED IMPORTED)
-        set_target_properties(libcmark-gfm PROPERTIES
-            IMPORTED_LOCATION "${CMARK_GFM_CJK_LIBRARY}"
-            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}")
-        add_library(libcmark-gfm-extensions SHARED IMPORTED)
-        set_target_properties(libcmark-gfm-extensions PROPERTIES
-            IMPORTED_LOCATION "${CMARK_GFM_CJK_EXT_LIBRARY}"
-            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
-            INTERFACE_LINK_LIBRARIES libcmark-gfm)
-    endif()
-else()
-    find_package(cmark-gfm CONFIG REQUIRED)
-    find_package(cmark-gfm-extensions CONFIG REQUIRED)
-endif()
+# cmark-gfm 由 vcpkg 提供。启用 MARKQML_USE_CMARK_CJK 时，仓库内的 overlay port 会把
+# CJK fork 以同名的 cmark-gfm 包安装，这里无需区分实现来源。
+find_package(cmark-gfm CONFIG REQUIRED)
+find_package(cmark-gfm-extensions CONFIG REQUIRED)
 
 qt_standard_project_setup(REQUIRES 6.8)
 

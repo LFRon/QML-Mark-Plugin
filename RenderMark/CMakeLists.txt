@@ -150,42 +150,7 @@ if(WIN32 AND NOT EXISTS "${CMARK_VCPKG_DIR}")
     get_filename_component(CMARK_VCPKG_DIR "${CMARK_VCPKG_DIR}" DIRECTORY)
 endif()
 
-if(CMARK_GFM_CJK_ROOT AND WIN32)
-    install(FILES
-        "${CMARK_GFM_CJK_LIBRARY}"
-        "${CMARK_GFM_CJK_EXT_LIBRARY}"
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    )
-    if(EXISTS "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll")
-        set(RENDERMARK_CONFIG_CMARK_SHARED TRUE)
-        install(FILES
-            "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll"
-            "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm-extensions.dll"
-            DESTINATION ${CMAKE_INSTALL_BINDIR}
-        )
-    endif()
-elseif(CMARK_GFM_CJK_ROOT AND NOT WIN32)
-    # The CJK fork can be installed as either shared or static libraries. Copy
-    # every matching file (including versioned SONAME symlinks) and generate a
-    # package config that imports the same kind of library.
-    get_filename_component(CMARK_GFM_CJK_LIB_DIR
-        "${CMARK_GFM_CJK_LIBRARY}" DIRECTORY)
-    if(CMARK_GFM_CJK_LIBRARY MATCHES "\\.(so|dylib)(\\..*)?$")
-        set(RENDERMARK_CONFIG_CMARK_SHARED TRUE)
-        file(GLOB CMARK_GFM_CJK_LIBS
-            "${CMARK_GFM_CJK_LIB_DIR}/libcmark-gfm.so*"
-            "${CMARK_GFM_CJK_LIB_DIR}/libcmark-gfm-extensions.so*"
-            "${CMARK_GFM_CJK_LIB_DIR}/libcmark-gfm*.dylib"
-            "${CMARK_GFM_CJK_LIB_DIR}/libcmark-gfm-extensions*.dylib")
-    else()
-        set(CMARK_GFM_CJK_LIBS
-            "${CMARK_GFM_CJK_LIBRARY}"
-            "${CMARK_GFM_CJK_EXT_LIBRARY}")
-    endif()
-    install(FILES ${CMARK_GFM_CJK_LIBS}
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    )
-elseif(ANDROID)
+if(ANDROID)
     # Android 平台：cmark-gfm 是静态库（.a），通过目标属性获取实际路径
     # 多配置导入目标需要按构建类型取路径，并回退到 RELEASE / DEBUG
     get_target_property(CMARK_GFM_LIB libcmark-gfm_static IMPORTED_LOCATION_${CMAKE_BUILD_TYPE})
@@ -211,6 +176,7 @@ elseif(ANDROID)
     endif()
 elseif(WIN32 AND EXISTS "${CMARK_VCPKG_DIR}")
     # Windows 平台：vcpkg 默认安装动态库，lib/ 下是 implib，bin/ 下是 DLL
+    set(RENDERMARK_CONFIG_CMARK_SHARED TRUE)
     install(FILES
         "${CMARK_VCPKG_DIR}/lib/cmark-gfm.lib"
         "${CMARK_VCPKG_DIR}/lib/cmark-gfm-extensions.lib"

@@ -1,12 +1,21 @@
 {
   "name": "markqml",
   "version": "1.1.0",
-  "dependencies": [
-    "cmark-gfm"
-  ],
   "features": {
+    "cmark": {
+      "description": "Upstream cmark-gfm from the vcpkg registry",
+      "dependencies": [
+        "cmark-gfm"
+      ]
+    },
+    "cmark-cjk": {
+      "description": "CJK-friendly cmark-gfm fork (in-repo overlay port), installed under the cmark-gfm package name",
+      "dependencies": [
+        "cmark-gfm-cjk"
+      ]
+    },
     "math": {
-      "description": "Native math rendering via JKQTMathText (the jkqtplotter port is built against the local Qt installation)",
+      "description": "Native math rendering via JKQTMathText",
       "dependencies": [
         "jkqtplotter"
       ]
