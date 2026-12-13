@@ -17,10 +17,8 @@ vcpkg_from_github(
     HEAD_REF master
 )
 
-# 本机 Qt 只有 release 二进制，debug 配置无法链接，因此只产出 release。
-set(VCPKG_BUILD_TYPE release)
-# 由上一行导致 debug/release 二进制数量不一致，这是预期行为。
-set(VCPKG_POLICY_MISMATCHED_NUMBER_OF_BINARIES enabled)
+# 不设置 VCPKG_BUILD_TYPE：x64-windows 默认同时准备 release 与 debug，
+# 消费工程按自身配置链接对应的一份。
 
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
@@ -40,7 +38,11 @@ vcpkg_cmake_install()
 # 才能命中 find_package(JKQTMathText6)；三个 config 仍在同一目录内互相引用。
 vcpkg_cmake_config_fixup(CONFIG_PATH lib/cmake/JKQTPlotter6 PACKAGE_NAME JKQTMathText6)
 
-file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug")
+# 只清 debug 下的头文件/CMake 残留，保留 debug/lib、debug/bin 供 Debug 构建链接。
+file(REMOVE_RECURSE
+    "${CURRENT_PACKAGES_DIR}/debug/include"
+    "${CURRENT_PACKAGES_DIR}/debug/share"
+)
 
 vcpkg_copy_pdbs()
 vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE")

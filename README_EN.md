@@ -103,7 +103,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DMARKQML_ENABLE_MATH=OFF
 ```
 
-- Release only: your local Qt ships no debug libraries, and the portfile sets `VCPKG_BUILD_TYPE release`
+- The first build produces both release and debug, roughly doubling build time and install size; consumers link the configuration matching their build type
 - Tied to a Qt path: `LOCAL_QT_PREFIX` in the portfile defaults to `C:/Qt/6.8.3/msvc2022_64`; change it for another Qt version or location
 - The binary cache does not invalidate when Qt changes; delete `vcpkg_installed` in the build directory and reconfigure
 - Without a local Qt this project cannot be built; use `-DMARKQML_ENABLE_MATH=OFF` only to skip this dependency
