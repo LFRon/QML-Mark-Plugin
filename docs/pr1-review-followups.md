@@ -73,3 +73,19 @@ qmltestrunner -input tests/tst_render_mark.qml \
 ```
 
 `CMakeLists.txt` 会在找到 `JKQTMathText6` 后定义 `RENDERMARK_ENABLE_MATH_TEXT` 并链接 `JKQTPlotter::JKQTMathText`。
+
+## 六、CJK 友好的 cmark-gfm 接入
+
+- Fork：<https://github.com/LFRon/cmark-gfm-cjk>（0.29.0.gfm.14，修正 CJK 强调/删除线的 flanking 规则）
+- 本机路径：源码 `D:/app/cmark-gfm-cjk-source`、构建 `D:/app/cmark-gfm-cjk-build`、安装 `D:/app/cmark-gfm-cjk`
+- 编译要点（MSVC 共享库）：
+  - `set CL=/utf-8`：源码含 UTF-8 字符，默认 GBK 代码页触发 C4819，在 `/WX` 下变成错误。
+  - `set CL=/utf-8 /Dlibcmark_gfm_EXPORTS`：扩展库 target 的 `DEFINE_SYMBOL` 与生成的导出头不匹配，`tasklist.c` 等会按 dllimport 编译（C4273）；补该宏后扩展库导出表才完整。
+  - 配置参数：`-DCMARK_SHARED=ON -DCMARK_STATIC=OFF -DCMARK_TESTS=OFF`。
+- MarkQml 配置：`-DCMARK_GFM_CJK_ROOT=D:/app/cmark-gfm-cjk`。
+- 项目侧修复（本次）：
+  - `CMakeLists.txt` 的 CJK 分支为 Windows 共享库设置 `IMPORTED_IMPLIB`（链接 `.lib`）与 `IMPORTED_LOCATION`（运行时 `.dll`）。原先只设 `IMPORTED_LOCATION`，链接行会出现 `libcmark-gfm-NOTFOUND`。
+  - Windows 静态库分支补 `CMARK_GFM_STATIC_DEFINE` / `CMARK_GFM_EXTENSIONS_STATIC_DEFINE`。
+  - `RenderMark/CMakeLists.txt` 安装规则补 Windows CJK 分支，`cmake --install` 会带上 DLL 与 implib。
+- 运行时：`cmark-gfm.dll`、`cmark-gfm-extensions.dll` 已复制到构建输出目录，优先于 PATH 中的 vcpkg 版本。
+- 验证：`例子例子**"加粗"**例子例子`、`中文*"斜体"*中文`、`a~~a()~~あ` 在 AST 中分别产生 `strong` / `emph` / `strikethrough`（普通 cmark 会保留字面量）；对应回归测试为 `tests/tst_render_cjk.qml`。

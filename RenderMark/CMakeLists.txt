@@ -150,7 +150,21 @@ if(WIN32 AND NOT EXISTS "${CMARK_VCPKG_DIR}")
     get_filename_component(CMARK_VCPKG_DIR "${CMARK_VCPKG_DIR}" DIRECTORY)
 endif()
 
-if(CMARK_GFM_CJK_ROOT AND NOT WIN32)
+if(CMARK_GFM_CJK_ROOT AND WIN32)
+    install(FILES
+        "${CMARK_GFM_CJK_LIBRARY}"
+        "${CMARK_GFM_CJK_EXT_LIBRARY}"
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    )
+    if(EXISTS "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll")
+        set(RENDERMARK_CONFIG_CMARK_SHARED TRUE)
+        install(FILES
+            "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll"
+            "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm-extensions.dll"
+            DESTINATION ${CMAKE_INSTALL_BINDIR}
+        )
+    endif()
+elseif(CMARK_GFM_CJK_ROOT AND NOT WIN32)
     # The CJK fork can be installed as either shared or static libraries. Copy
     # every matching file (including versioned SONAME symlinks) and generate a
     # package config that imports the same kind of library.

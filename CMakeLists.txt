@@ -67,15 +67,44 @@ if(CMARK_GFM_CJK_ROOT)
             "CMARK_GFM_CJK_ROOT must contain include/cmark-gfm.h and "
             "lib(cmark-gfm, cmark-gfm-extensions)")
     endif()
-    add_library(libcmark-gfm SHARED IMPORTED)
-    set_target_properties(libcmark-gfm PROPERTIES
-        IMPORTED_LOCATION "${CMARK_GFM_CJK_LIBRARY}"
-        INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}")
-    add_library(libcmark-gfm-extensions SHARED IMPORTED)
-    set_target_properties(libcmark-gfm-extensions PROPERTIES
-        IMPORTED_LOCATION "${CMARK_GFM_CJK_EXT_LIBRARY}"
-        INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
-        INTERFACE_LINK_LIBRARIES libcmark-gfm)
+    if(WIN32 AND EXISTS "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll")
+        # Windows 共享库：IMPORTED_LOCATION 指运行时 DLL，链接用 IMPORTED_IMPLIB。
+        add_library(libcmark-gfm SHARED IMPORTED)
+        set_target_properties(libcmark-gfm PROPERTIES
+            IMPORTED_IMPLIB "${CMARK_GFM_CJK_LIBRARY}"
+            IMPORTED_LOCATION "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm.dll"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}")
+        add_library(libcmark-gfm-extensions SHARED IMPORTED)
+        set_target_properties(libcmark-gfm-extensions PROPERTIES
+            IMPORTED_IMPLIB "${CMARK_GFM_CJK_EXT_LIBRARY}"
+            IMPORTED_LOCATION "${CMARK_GFM_CJK_ROOT}/bin/cmark-gfm-extensions.dll"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
+            INTERFACE_LINK_LIBRARIES libcmark-gfm)
+    elseif(WIN32)
+        # Windows 静态库：cmark 头文件默认按 dllimport 声明，消费方需要静态宏。
+        add_library(libcmark-gfm STATIC IMPORTED)
+        set_target_properties(libcmark-gfm PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_CJK_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
+            INTERFACE_COMPILE_DEFINITIONS "CMARK_GFM_STATIC_DEFINE")
+        add_library(libcmark-gfm-extensions STATIC IMPORTED)
+        set_target_properties(libcmark-gfm-extensions PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_CJK_EXT_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
+            INTERFACE_COMPILE_DEFINITIONS
+                "CMARK_GFM_STATIC_DEFINE;CMARK_GFM_EXTENSIONS_STATIC_DEFINE"
+            INTERFACE_LINK_LIBRARIES libcmark-gfm)
+    else()
+        add_library(libcmark-gfm SHARED IMPORTED)
+        set_target_properties(libcmark-gfm PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_CJK_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}")
+        add_library(libcmark-gfm-extensions SHARED IMPORTED)
+        set_target_properties(libcmark-gfm-extensions PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_CJK_EXT_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_CJK_INCLUDE_DIR}"
+            INTERFACE_LINK_LIBRARIES libcmark-gfm)
+    endif()
 else()
     find_package(cmark-gfm CONFIG REQUIRED)
     find_package(cmark-gfm-extensions CONFIG REQUIRED)
