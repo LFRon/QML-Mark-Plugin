@@ -139,6 +139,28 @@ set_target_properties(appMarkQml PROPERTIES
 
 target_link_libraries(appMarkQml PRIVATE Qt6::Quick RenderMark)
 
+# 运行时 DLL 跟随链接目标自动部署。只部署 vcpkg 提供的 JKQT/cmark 库：Qt 的 DLL 不拷，
+# 否则 Qt6Core.dll 落到可执行目录会改变 Qt 的安装前缀推导，导致 platform/qml 插件找不到。
+set(_markqml_runtime_deps "")
+if(RENDERMARK_ENABLE_MATH_TEXT)
+    list(APPEND _markqml_runtime_deps
+        $<TARGET_FILE:JKQTPlotter6::JKQTCommon6>
+        $<TARGET_FILE:JKQTPlotter6::JKQTMathText6>)
+endif()
+foreach(_dep libcmark-gfm libcmark-gfm-extensions)
+    get_target_property(_dep_type ${_dep} TYPE)
+    if(_dep_type STREQUAL "SHARED_LIBRARY")
+        list(APPEND _markqml_runtime_deps $<TARGET_FILE:${_dep}>)
+    endif()
+endforeach()
+
+if(_markqml_runtime_deps)
+    add_custom_command(TARGET appMarkQml POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${_markqml_runtime_deps}
+                $<TARGET_FILE_DIR:appMarkQml>)
+endif()
+
 install(TARGETS appMarkQml
     BUNDLE  DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
