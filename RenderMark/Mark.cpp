@@ -37,12 +37,6 @@ static void setupParser(cmark_parser *parser)
 
 namespace {
 
-struct MathPlaceholder
-{
-    QString token;
-    QString formula;
-};
-
 bool insideRanges(const QVector<QPair<int, int>> &ranges, int position)
 {
     for (const auto &range : ranges) {

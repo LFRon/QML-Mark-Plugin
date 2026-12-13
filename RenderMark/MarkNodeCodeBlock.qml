@@ -80,10 +80,13 @@ Rectangle {
                     ? Qt.rgba(0.5, 0.5, 0.5, 0.18)
                     : Qt.rgba(0.5, 0.5, 0.5, 0.08)
 
+                Accessible.role: Accessible.Button
+                Accessible.name: copyLabel.text
+
                 Text {
                     id: copyLabel
                     anchors.centerIn: parent
-                    text: "复制"
+                    text: qsTr("复制")
                     color: root.astStyle ? root.astStyle.codeBlockStyle.langLabelColor : "#1a1a2e"
                     font.pixelSize: root.astStyle ? root.astStyle.codeBlockStyle.fontSize * 0.8 : 11
                 }

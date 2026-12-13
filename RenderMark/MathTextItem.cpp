@@ -63,79 +63,79 @@ MathTextItem::MathTextItem(QQuickItem *parent)
 
 QString MathTextItem::latex() const
 {
-    return m_latex;
+    return _latex;
 }
 
 void MathTextItem::setLatex(const QString &latex)
 {
-    if (m_latex == latex)
+    if (_latex == latex)
         return;
-    m_latex = latex;
+    _latex = latex;
     emit latexChanged();
     rebuild();
 }
 
 int MathTextItem::fontSize() const
 {
-    return m_fontSize;
+    return _fontSize;
 }
 
 void MathTextItem::setFontSize(int fontSize)
 {
     const int clamped = qBound(6, fontSize, 160);
-    if (m_fontSize == clamped)
+    if (_fontSize == clamped)
         return;
-    m_fontSize = clamped;
+    _fontSize = clamped;
     emit fontSizeChanged();
     rebuild();
 }
 
 QColor MathTextItem::color() const
 {
-    return m_color;
+    return _color;
 }
 
 void MathTextItem::setColor(const QColor &color)
 {
-    if (m_color == color)
+    if (_color == color)
         return;
-    m_color = color;
+    _color = color;
     emit colorChanged();
     rebuild();
 }
 
 int MathTextItem::padding() const
 {
-    return m_padding;
+    return _padding;
 }
 
 void MathTextItem::setPadding(int padding)
 {
     const int clamped = qBound(0, padding, 64);
-    if (m_padding == clamped)
+    if (_padding == clamped)
         return;
-    m_padding = clamped;
+    _padding = clamped;
     emit paddingChanged();
     rebuild();
 }
 
 QString MathTextItem::error() const
 {
-    return m_error;
+    return _error;
 }
 
 void MathTextItem::paint(QPainter *painter)
 {
-    if (m_image.isNull())
+    if (_image.isNull())
         rebuild();
 
-    if (m_image.isNull())
+    if (_image.isNull())
         return;
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setRenderHint(QPainter::TextAntialiasing, true);
-    painter->drawImage(QRectF(0, 0, width(), height()), m_image);
+    painter->drawImage(QRectF(0, 0, width(), height()), _image);
     painter->restore();
 }
 
@@ -144,7 +144,7 @@ void MathTextItem::itemChange(ItemChange change, const ItemChangeData &data)
     QQuickPaintedItem::itemChange(change, data);
     if (change == ItemSceneChange) {
         const qreal dpr = window() ? window()->devicePixelRatio() : 1.0;
-        if (!qFuzzyCompare(dpr, m_lastDpr))
+        if (!qFuzzyCompare(dpr, _lastDpr))
             rebuild();
     }
 }
@@ -152,11 +152,11 @@ void MathTextItem::itemChange(ItemChange change, const ItemChangeData &data)
 void MathTextItem::rebuild()
 {
     const qreal dpr = window() ? window()->devicePixelRatio() : 1.0;
-    m_lastDpr = dpr;
-    m_error.clear();
-    m_image = QImage();
+    _lastDpr = dpr;
+    _error.clear();
+    _image = QImage();
 
-    const QString formula = m_latex.trimmed();
+    const QString formula = _latex.trimmed();
     if (formula.isEmpty()) {
         setImplicitSize(0, 0);
         update();
@@ -165,13 +165,13 @@ void MathTextItem::rebuild()
     }
 
     if (formula.size() > kMaxFormulaChars) {
-        m_error = QStringLiteral("Formula exceeds the %1 character limit")
+        _error = QStringLiteral("Formula exceeds the %1 character limit")
                       .arg(kMaxFormulaChars);
         rebuildFallback();
         emit errorChanged();
         return;
     }
-    if (formulaTooComplex(formula, &m_error)) {
+    if (formulaTooComplex(formula, &_error)) {
         rebuildFallback();
         emit errorChanged();
         return;
@@ -180,8 +180,8 @@ void MathTextItem::rebuild()
 #ifdef RENDERMARK_ENABLE_MATH_TEXT
     {
         JKQTMathText math;
-        math.setFontSize(m_fontSize);
-        math.setFontColor(m_color);
+        math.setFontSize(_fontSize);
+        math.setFontColor(_color);
 
         if (math.parse(formula)) {
             QImage probe(1, 1, QImage::Format_ARGB32_Premultiplied);
@@ -189,31 +189,31 @@ void MathTextItem::rebuild()
             const QSizeF formulaSize = math.getSize(probePainter);
             probePainter.end();
 
-            const qreal widthPx = (formulaSize.width() + m_padding * 2) * dpr;
-            const qreal heightPx = (formulaSize.height() + m_padding * 2) * dpr;
+            const qreal widthPx = (formulaSize.width() + _padding * 2) * dpr;
+            const qreal heightPx = (formulaSize.height() + _padding * 2) * dpr;
             if (!qIsFinite(widthPx) || !qIsFinite(heightPx) || widthPx <= 0
                 || heightPx <= 0 || widthPx > kMaxRenderedDimension
                 || heightPx > kMaxRenderedDimension
                 || widthPx * heightPx > kMaxRenderedPixels) {
-                m_error = QStringLiteral("Formula is too large to render safely");
+                _error = QStringLiteral("Formula is too large to render safely");
                 rebuildFallback();
                 emit errorChanged();
                 return;
             }
 
-            m_image = math.drawIntoImage(false, QColor(Qt::transparent),
-                                         m_padding, dpr, 96);
-            if (!m_image.isNull()) {
-                setImplicitSize(m_image.width() / dpr, m_image.height() / dpr);
+            _image = math.drawIntoImage(false, QColor(Qt::transparent),
+                                         _padding, dpr, 96);
+            if (!_image.isNull()) {
+                setImplicitSize(_image.width() / dpr, _image.height() / dpr);
                 update();
                 emit errorChanged();
                 return;
             }
-            m_error = QStringLiteral("JKQTMathText returned an empty image");
+            _error = QStringLiteral("JKQTMathText returned an empty image");
         } else {
-            m_error = math.getErrorList().join(QStringLiteral("; "));
-            if (m_error.isEmpty())
-                m_error = QStringLiteral("JKQTMathText parse failed");
+            _error = math.getErrorList().join(QStringLiteral("; "));
+            if (_error.isEmpty())
+                _error = QStringLiteral("JKQTMathText parse failed");
         }
     }
 #endif
@@ -225,14 +225,14 @@ void MathTextItem::rebuild()
 void MathTextItem::rebuildFallback()
 {
     QFont font;
-    font.setPixelSize(m_fontSize);
+    font.setPixelSize(_fontSize);
     font.setStyleHint(QFont::Serif);
 
     const QFontMetricsF metrics(font);
-    const int padding = m_padding;
+    const int padding = _padding;
     const qreal availableWidth = qMax(1, kMaxRenderedDimension - padding * 2);
 
-    QString displayText = m_latex;
+    QString displayText = _latex;
     if (metrics.horizontalAdvance(displayText) > availableWidth)
         displayText = metrics.elidedText(displayText, Qt::ElideRight,
                                          qFloor(availableWidth));
@@ -248,11 +248,11 @@ void MathTextItem::rebuildFallback()
     QPainter painter(&image);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setFont(font);
-    painter.setPen(m_color);
+    painter.setPen(_color);
     painter.drawText(QPointF(padding, padding + metrics.ascent()), displayText);
     painter.end();
 
-    m_image = image;
+    _image = image;
     setImplicitSize(image.width(), image.height());
     update();
 }

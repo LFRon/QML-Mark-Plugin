@@ -61,11 +61,11 @@ private:
     void rebuild();
     void rebuildFallback();
 
-    QString m_latex;
-    int m_fontSize = 20;
-    QColor m_color = Qt::black;
-    int m_padding = 4;
-    QString m_error;
-    QImage m_image;
-    qreal m_lastDpr = 1.0;
+    QString _latex;
+    int _fontSize = 20;
+    QColor _color = Qt::black;
+    int _padding = 4;
+    QString _error;
+    QImage _image;
+    qreal _lastDpr = 1.0;
 };

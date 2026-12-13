@@ -112,7 +112,7 @@ Item {
             width: Math.max(0, parent.width - 32)
 
             Text {
-                text: image.status === Image.Loading ? "加载中..." : "图片加载失败"
+                text: image.status === Image.Loading ? qsTr("加载中...") : qsTr("图片加载失败")
                 color: root.astStyle ? root.astStyle.imageStyle.placeholderTextColor : "#1a1a2e"
                 font.pixelSize: root.astStyle ? root.astStyle.imageStyle.placeholderFontSize : 14
                 anchors.horizontalCenter: parent.horizontalCenter

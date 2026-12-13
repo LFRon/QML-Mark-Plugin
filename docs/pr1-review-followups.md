@@ -9,10 +9,10 @@
 
 | # | 优先级 | 位置 | 问题 | 建议 | 状态 |
 |---|--------|------|------|------|------|
-| 1 | 低 | `RenderMark/MathTextItem.h:64-70` | 新类私有成员使用 `m_latex` / `m_fontSize` / `m_color` / `m_padding` / `m_error` / `m_image` / `m_lastDpr`，不符合“新增代码私有成员用 `_` 前缀”的约定 | 统一改为 `_latex`、`_fontSize` 等，并同步 `.cpp` | 待修复 |
-| 2 | 低 | `RenderMark/Mark.cpp:40-44` | `MathPlaceholder` 结构体定义后没有任何引用（死代码） | 删除该结构体 | 待修复 |
-| 3 | 低 | `RenderMark/MarkNode.h:56,94` | `isTasklist` 同时暴露为 `Q_PROPERTY` 和 `Q_INVOKABLE` 方法（Qt 清单 PRP-3：属性不要与元方法重名，QML 中属性会遮蔽方法） | 删除多余的 `Q_INVOKABLE bool isTasklist()`，QML 继续用属性 | 待修复 |
-| 4 | 低 | `RenderMark/MarkNodeCodeBlock.qml:86`、`RenderMark/MarkInlineText.qml:133`、`RenderMark/MarkNodeImage.qml:115` | 新增用户可见字符串未包 `qsTr()`：`复制`、`[图片: `、`加载中...`、`图片加载失败`；复制按钮是自搭可交互控件 | 字符串包 `qsTr()`；复制按钮补 `Accessible.role: Accessible.Button` 与 `Accessible.name` | 待修复 |
+| 1 | 低 | `RenderMark/MathTextItem.h:64-70` | 新类私有成员使用 `m_latex` / `m_fontSize` / `m_color` / `m_padding` / `m_error` / `m_image` / `m_lastDpr`，不符合“新增代码私有成员用 `_` 前缀”的约定 | 统一改为 `_latex`、`_fontSize` 等，并同步 `.cpp` | 已修复 |
+| 2 | 低 | `RenderMark/Mark.cpp:40-44` | `MathPlaceholder` 结构体定义后没有任何引用（死代码） | 删除该结构体 | 已修复 |
+| 3 | 低 | `RenderMark/MarkNode.h:56,94` | `isTasklist` 同时暴露为 `Q_PROPERTY` 和 `Q_INVOKABLE` 方法（Qt 清单 PRP-3：属性不要与元方法重名，QML 中属性会遮蔽方法） | 删除多余的 `Q_INVOKABLE bool isTasklist()`，QML 继续用属性 | 无需修复：原判据不成立。`bool MarkNode::isTasklist() const` 未标 `Q_INVOKABLE`，`moc_MarkNode.cpp` 中只生成属性读写，没有同名方法；`git log -S "Q_INVOKABLE bool isTasklist"` 无记录，QML 也无 `isTasklist()` 调用点 |
+| 4 | 低 | `RenderMark/MarkNodeCodeBlock.qml:86`、`RenderMark/MarkInlineText.qml:133`、`RenderMark/MarkNodeImage.qml:115` | 新增用户可见字符串未包 `qsTr()`：`复制`、`[图片: `、`加载中...`、`图片加载失败`；复制按钮是自搭可交互控件 | 字符串包 `qsTr()`；复制按钮补 `Accessible.role: Accessible.Button` 与 `Accessible.name` | 已修复（图片占位改为 `qsTr("[图片: %1]")` + `.arg()`） |
 
 ## 二、提示项（不计入打回）
 

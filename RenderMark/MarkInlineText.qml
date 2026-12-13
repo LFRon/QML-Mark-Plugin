@@ -130,8 +130,8 @@ TextEdit {
             var resolved = resolveImageSource(src)
             if (!renderMark || !renderMark.isSafeUrl(resolved))
                 return escapeHtml(alt || resolved)
-            return "<a href=\"" + escapeAttr(resolved) + "\">[图片: "
-                + escapeHtml(alt || resolved) + "]</a>"
+            return "<a href=\"" + escapeAttr(resolved) + "\">"
+                + qsTr("[图片: %1]").arg(escapeHtml(alt || resolved)) + "</a>"
         }
 
         if (node.isHtmlInline && node.isHtmlInline())
