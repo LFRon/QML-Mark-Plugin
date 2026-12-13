@@ -40,8 +40,8 @@ public:
     Q_INVOKABLE MarkTree *parse(const QString &markdown) const;
 
     /**
-     * @brief 从本地文件路径读取 Markdown 并解析为 AST
-     * @param filePath 文件路径
+     * @brief 从本地文件读取 Markdown 并解析为 AST
+     * @param filePath 本地路径或 file: URL（盘符、UNC、百分号编码按平台解析）
      * @return AST 树；若文件打开失败则返回空树
      */
     Q_INVOKABLE MarkTree *parseFile(const QString &filePath) const;

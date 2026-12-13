@@ -600,15 +600,7 @@ Flickable {
             markdown = ""
             _loadingSource = false
             _parsePending = false
-            var path = source
-            if (path.indexOf("file:///") === 0) {
-                try {
-                    path = decodeURIComponent(path.substring(7))
-                } catch (error) {
-                    path = path.substring(7)
-                }
-            }
-            tree = _mark.parseFile(path)
+            tree = _mark.parseFile(source)
         }
     }
 

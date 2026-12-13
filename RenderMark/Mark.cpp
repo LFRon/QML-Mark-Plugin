@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QRegularExpression>
 #include <QTextStream>
+#include <QUrl>
 #include <QVector>
 
 #include <cmark-gfm.h>
@@ -364,9 +365,18 @@ MarkTree *Mark::parse(const QString &markdown) const
 
 MarkTree *Mark::parseFile(const QString &filePath) const
 {
-    QFile file(filePath);
+    // QML 的 FileDialog 交出的是 file: URL；盘符、UNC 与百分号编码
+    // 统一交给 QUrl 处理，避免手工截断在 Windows 上留下前导斜杠。
+    QString localPath = filePath;
+    if (localPath.startsWith(QStringLiteral("file:"), Qt::CaseInsensitive)) {
+        const QString urlPath = QUrl(localPath).toLocalFile();
+        if (!urlPath.isEmpty())
+            localPath = urlPath;
+    }
+
+    QFile file(localPath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "Failed to open file:" << filePath;
+        qWarning() << "Failed to open file:" << localPath;
         return new MarkTree();
     }
 
