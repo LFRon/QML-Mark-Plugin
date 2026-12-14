@@ -22,7 +22,6 @@ set(RENDERMARK_QML_FILES
     MarkColumnNodeComponent.qml
     MarkNodeComponent.qml
     MarkNodeHeading.qml
-    MarkOutline.qml
     MarkNodeText.qml
     MarkNodeItem.qml
     MarkNodeCode.qml

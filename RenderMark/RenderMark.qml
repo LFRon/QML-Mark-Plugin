@@ -255,15 +255,6 @@ Flickable {
         }
     }
 
-    /**
-     * @brief 树重新渲染完成信号
-     * @param tree 当前渲染的 MarkTree 实例（可能为 null）
-     *
-     * 当 tree 被赋值并开始重新渲染后发出，
-     * 外部使用者可连接此信号来清空大纲、清除外部缓存等。
-     */
-    signal treeReady(var tree)
-
     // -----------------------------------------------------------------------
     // 节点渲染完成回调（按节点类型暴露，外部赋值后由对应组件在渲染完成时调用）
     //
@@ -604,27 +595,9 @@ Flickable {
         }
     }
 
-    // tree 变化时发出 treeReady 信号，通知外部重新渲染已开始
-    onTreeChanged: {
-        root.treeReady(root.tree)
-    }
-
     // -----------------------------------------------------------------------
     // 公共方法
     // -----------------------------------------------------------------------
-
-    /**
-     * @brief 滚动到指定 heading Item 所在位置
-     * @param item heading 渲染后的 QML Item
-     *
-     * 外部使用者负责维护 node→item 的映射，调用时直接传入 item。
-     */
-    function scrollToHeading(item) {
-        if (!item)
-            return;
-        var pos = item.mapToItem(contentItem, 0, 0);
-        contentY = Math.max(0, pos.y - 20);
-    }
 
     /**
      * @brief Only allow schemes that are safe to hand to the desktop opener.

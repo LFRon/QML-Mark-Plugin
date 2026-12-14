@@ -184,28 +184,6 @@ Window {
                 anchors.fill: parent
                 anchors.margins: 16
                 markdown: mainWindow.markdownText
-
-                // tree 重新渲染时清空大纲
-                onTreeReady: outlineView.rebuild()
-
-                // heading 渲染完成时手动注册到大纲组件
-                headingNodeCallback: (item) => {
-                    outlineView.registerHeading(item.node, item)
-                }
-            }
-
-            // 右侧悬浮大纲预览（50% 透明度，用于测试效果）
-            MarkOutline {
-                id: outlineView
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.right: parent.right
-                anchors.margins: 16
-                width: parent.width / 3
-                opacity: 0.5
-                onHeadingClicked: (node, item) => {
-                    if (item) renderMark.scrollToHeading(item);
-                }
             }
         }
     }

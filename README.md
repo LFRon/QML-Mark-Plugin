@@ -14,7 +14,7 @@
 - **块级数学公式（可选）** — `$$...$$` 与 `\[...\]` 由 JKQTMathText 原生排版，缺失时回退纯文本；行内 `$...$` 保持文本
 - **CJK 友好解析（默认）** — 使用修正 emphasis/strikethrough flanking 规则的 cmark-gfm fork
 - **6 套主题** — Daylight / Midnight / Glacier / Caramel / Forest / Neon，运行时切换即时生效
-- **大纲与回调** — 大纲组件、26 种节点渲染回调、节点组件替换
+- **节点回调与替换** — 26 种节点渲染回调、节点组件替换
 - **流式友好** — `parseDelay` 合并高频更新，`fitContent` 把滚动交给外层列表
 - **桌面 + Android** — 同一套代码，Android 走原生文件选择与静态链接
 
@@ -181,7 +181,6 @@ RenderMark {
 | `codeWrap` | 代码块是否自动换行 |
 | `animate` | 块淡入动画，流式输出时可关 |
 | `parseDelay` | 流式更新时的最小解析间隔（毫秒） |
-| `scrollToHeading(item)` | 滚动到指定 heading |
 
 ### 切换主题
 
@@ -192,25 +191,6 @@ renderMark.setGlacierTheme()
 renderMark.setCaramelTheme()
 renderMark.setForestTheme()
 renderMark.setNeonTheme()
-```
-
-### 大纲
-
-`RenderMark` 不自带大纲联动，用 `onTreeReady` + `headingNodeCallback` 组装：
-
-```qml
-RenderMark {
-    id: renderMark
-    markdown: "# 标题一\n\n## 标题二\n\n正文"
-
-    onTreeReady: outline.rebuild()
-    headingNodeCallback: (item) => outline.registerHeading(item.node, item)
-}
-
-MarkOutline {
-    id: outline
-    onHeadingClicked: (node, item) => renderMark.scrollToHeading(item)
-}
 ```
 
 ### 节点渲染回调
@@ -284,7 +264,7 @@ MarkQml/
 ├─ vcpkg-ports/
 │  ├─ cmark-gfm-cjk/         CJK fork（安装为同名包 cmark-gfm）
 │  └─ jkqtplotter/           用本机 / Android Qt 编译 JKQTMathText
-├─ main.cpp / Main.qml       演示程序（打开文件、主题、大纲）
+├─ main.cpp / Main.qml       演示程序（打开文件、主题）
 ├─ AndroidFilePicker.*       Android content:// 文件选择
 ├─ RenderMark/               渲染库：QML 模块、解析器、分层模型
 │  ├─ Mark.cpp               解析器，直接产出模型树
@@ -307,8 +287,9 @@ qmltestrunner -input tests/tst_render_mark.qml \
 
 - `MarkNode` 类删除：节点数据由 `MarkNodeModel` 的 role 提供，`MarkTree` 本身是顶层模型
 - `MarkTree.root`、`MarkNode.children` 移除：子节点统一用 `childModel`（`count` + `at(row)`）
-- `item.astNode` → `item.node`：回调、大纲、自定义组件拿到的都是 role 快照
+- `item.astNode` → `item.node`：回调与自定义组件拿到的都是 role 快照
 - `plainText()` → `plainText` role；`isXxx()` 方法改为比较 `node.type`
+- 大纲组件 `MarkOutline`、`scrollToHeading()` 与 `treeReady` 信号移除；大纲由使用方基于 `headingNodeCallback` 自行实现
 - `MarkTree.depthOf/contains/removeNode/replaceNode` 移除；`flatten/findAll/findFirst` 返回 role 快照
 - 新增继承态 role：`bold`、`italic`、`strikeout`、`underline`、`headingLevel`、`colorKind`、`indexInParent`、`listOrdered`、`listStart`、`blockQuoteDepth`
 

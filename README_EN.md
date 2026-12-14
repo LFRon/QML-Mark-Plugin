@@ -14,7 +14,7 @@ A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a la
 - **Block math (optional)** — `$$...$$` and `\[...\]` typeset natively by JKQTMathText, with a plain-text fallback; inline `$...$` stays literal text
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
 - **Six themes** — Daylight / Midnight / Glacier / Caramel / Forest / Neon, switched at runtime
-- **Outline and callbacks** — outline component, 26 per-node render callbacks, node component overrides
+- **Callbacks and overrides** — 26 per-node render callbacks and node component overrides
 - **Streaming-friendly** — `parseDelay` coalesces frequent updates, `fitContent` hands scrolling to the outer list
 - **Desktop + Android** — one code base, native file picking and static linking on Android
 
@@ -181,7 +181,6 @@ RenderMark {
 | `codeWrap` | wrap lines inside fenced code blocks |
 | `animate` | per-block fade-in, turn off for token streaming |
 | `parseDelay` | minimum interval between re-parses while streaming (ms) |
-| `scrollToHeading(item)` | scroll to a given heading item |
 
 ### Themes
 
@@ -192,25 +191,6 @@ renderMark.setGlacierTheme()
 renderMark.setCaramelTheme()
 renderMark.setForestTheme()
 renderMark.setNeonTheme()
-```
-
-### Outline
-
-`RenderMark` has no built-in outline binding; assemble it with `onTreeReady` + `headingNodeCallback`:
-
-```qml
-RenderMark {
-    id: renderMark
-    markdown: "# Heading 1\n\n## Heading 2\n\nBody"
-
-    onTreeReady: outline.rebuild()
-    headingNodeCallback: (item) => outline.registerHeading(item.node, item)
-}
-
-MarkOutline {
-    id: outline
-    onHeadingClicked: (node, item) => renderMark.scrollToHeading(item)
-}
 ```
 
 ### Per-node render callbacks
@@ -284,7 +264,7 @@ MarkQml/
 ├─ vcpkg-ports/
 │  ├─ cmark-gfm-cjk/         CJK fork (same package name)
 │  └─ jkqtplotter/           JKQTMathText via local / Android Qt
-├─ main.cpp / Main.qml       demo app (open file, themes, outline)
+├─ main.cpp / Main.qml       demo app (open file, themes)
 ├─ AndroidFilePicker.*       Android content:// file picking
 ├─ RenderMark/               QML module + parser + model + export
 │  ├─ Mark.cpp               parser, produces the model tree
@@ -307,8 +287,9 @@ Three suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML e
 
 - `MarkNode` is gone: row data comes from `MarkNodeModel` roles, and `MarkTree` itself is the top-level model
 - `MarkTree.root` and `MarkNode.children` are removed: child nodes use `childModel` (`count` + `at(row)`)
-- `item.astNode` → `item.node`: callbacks, the outline and custom components all receive role snapshots
+- `item.astNode` → `item.node`: callbacks and custom components all receive role snapshots
 - `plainText()` → the `plainText` role; `isXxx()` methods become `node.type` comparisons
+- The `MarkOutline` component, `scrollToHeading()` and the `treeReady` signal are removed; build outlines on top of `headingNodeCallback`
 - `MarkTree.depthOf/contains/removeNode/replaceNode` are removed; `flatten/findAll/findFirst` return role snapshots
 - New inherited-state roles: `bold`, `italic`, `strikeout`, `underline`, `headingLevel`, `colorKind`, `indexInParent`, `listOrdered`, `listStart`, `blockQuoteDepth`
 
