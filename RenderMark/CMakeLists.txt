@@ -19,6 +19,7 @@ generate_export_header(RenderMark
 set(RENDERMARK_QML_FILES
     RenderMark.qml
     MarkRenderHost.qml
+    MarkBlockView.qml
     MarkRowNodeComponent.qml
     MarkColumnNodeComponent.qml
     MarkNodeComponent.qml
