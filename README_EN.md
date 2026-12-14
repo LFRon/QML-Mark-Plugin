@@ -14,7 +14,7 @@ A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a la
 - **Block math (optional)** — `$$...$$` and `\[...\]` typeset natively by JKQTMathText, with a plain-text fallback; inline `$...$` stays literal text
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
 - **Six themes** — Daylight / Midnight / Glacier / Caramel / Forest / Neon, switched at runtime
-- **Callbacks and overrides** — 26 per-node render callbacks and node component overrides
+- **Component overrides** — replace any node renderer through `nodeSources`
 - **Streaming-friendly** — `parseDelay` coalesces frequent updates, `fitContent` hands scrolling to the outer list
 - **Desktop + Android** — one code base, native file picking and static linking on Android
 
@@ -192,26 +192,6 @@ renderMark.setForestTheme()
 renderMark.setNeonTheme()
 ```
 
-### Per-node render callbacks
-
-Each node type passes its rendered QML item to a `<type>NodeCallback` (skipped while `null`). The call runs after `Component.onCompleted`, and the item exposes `node` (role snapshot), `astStyle` and `renderMark`.
-
-| Node | Callback | Node | Callback |
-|---|---|---|---|
-| document | documentNodeCallback | strong | strongNodeCallback |
-| paragraph | paragraphNodeCallback | emphasis | emphasisNodeCallback |
-| heading | headingNodeCallback | strikethrough | strikethroughNodeCallback |
-| text | textNodeCallback | code | codeNodeCallback |
-| link | linkNodeCallback | code_block | codeBlockNodeCallback |
-| image | imageNodeCallback | block_quote | blockQuoteNodeCallback |
-| list | listNodeCallback | item | itemNodeCallback |
-| table | tableNodeCallback | table_header | tableHeaderNodeCallback |
-| table_row | tableRowNodeCallback | table_cell | tableCellNodeCallback |
-| thematic_break | thematicBreakNodeCallback | html_block | htmlBlockNodeCallback |
-| html_inline | htmlInlineNodeCallback | footnote_definition | footnoteDefinitionNodeCallback |
-| footnote_reference | footnoteReferenceNodeCallback | softbreak | softbreakNodeCallback |
-| linebreak | linebreakNodeCallback | unknown | unknownNodeCallback |
-
 ### Replacing node components
 
 `nodeSources` maps node types to renderer files; assign to override:
@@ -278,9 +258,9 @@ Three suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML e
 
 - `MarkNode` is gone: row data comes from `MarkNodeModel` roles, and `MarkTree` itself is the top-level model
 - `MarkTree.root` and `MarkNode.children` are removed: child nodes use `childModel` (`count` + `at(row)`)
-- `item.astNode` → `item.node`: callbacks and custom components all receive role snapshots
+- `item.astNode` → `item.node`: node components receive role snapshots
 - `plainText()` → the `plainText` role; `isXxx()` methods become `node.type` comparisons
-- The `MarkOutline` component, `scrollToHeading()` and the `treeReady` signal are removed; build outlines on top of `headingNodeCallback`
+- The `MarkOutline` component, `scrollToHeading()`, the `treeReady` signal and the per-node callback mechanism are removed
 - `MarkTree.depthOf/contains/removeNode/replaceNode` are removed; `flatten/findAll/findFirst` return role snapshots
 - New inherited-state roles: `bold`, `italic`, `strikeout`, `underline`, `headingLevel`, `colorKind`, `indexInParent`, `listOrdered`, `listStart`, `blockQuoteDepth`
 

@@ -252,41 +252,6 @@ Flickable {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // 节点渲染完成回调（按节点类型暴露，外部赋值后由对应组件在渲染完成时调用）
-    //
-    // 约定：每个回调签名为 (item) => void，item 为该节点在 QML 中的渲染实例。
-    // 默认 null，未赋值则跳过。回调时机统一为 Component.onCompleted 后的下一帧
-    // （Qt.callLater），保证 node/astStyle/renderMark 都已就绪。
-    // -----------------------------------------------------------------------
-
-    property var documentNodeCallback: null
-    property var paragraphNodeCallback: null
-    property var headingNodeCallback: null
-    property var textNodeCallback: null
-    property var linkNodeCallback: null
-    property var imageNodeCallback: null
-    property var listNodeCallback: null
-    property var itemNodeCallback: null
-    property var codeBlockNodeCallback: null
-    property var codeNodeCallback: null
-    property var blockQuoteNodeCallback: null
-    property var thematicBreakNodeCallback: null
-    property var tableNodeCallback: null
-    property var tableHeaderNodeCallback: null
-    property var tableRowNodeCallback: null
-    property var tableCellNodeCallback: null
-    property var strongNodeCallback: null
-    property var emphasisNodeCallback: null
-    property var strikethroughNodeCallback: null
-    property var htmlBlockNodeCallback: null
-    property var htmlInlineNodeCallback: null
-    property var footnoteDefinitionNodeCallback: null
-    property var footnoteReferenceNodeCallback: null
-    property var softbreakNodeCallback: null
-    property var linebreakNodeCallback: null
-    property var unknownNodeCallback: null
-
     /**
      * @brief 节点类型 → 渲染组件文件
      *
@@ -650,6 +615,6 @@ Flickable {
         }
     }
 
-    ScrollBar.vertical: ScrollBar { visible: root.interactive }
-    ScrollBar.horizontal: ScrollBar { visible: root.interactive }
+    ScrollBar.vertical: ScrollBar {  }
+    ScrollBar.horizontal: ScrollBar {  }
 }

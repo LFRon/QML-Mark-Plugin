@@ -14,7 +14,7 @@
 - **块级数学公式（可选）** — `$$...$$` 与 `\[...\]` 由 JKQTMathText 原生排版，缺失时回退纯文本；行内 `$...$` 保持文本
 - **CJK 友好解析（默认）** — 使用修正 emphasis/strikethrough flanking 规则的 cmark-gfm fork
 - **6 套主题** — Daylight / Midnight / Glacier / Caramel / Forest / Neon，运行时切换即时生效
-- **节点回调与替换** — 26 种节点渲染回调、节点组件替换
+- **节点组件替换** — 通过 `nodeSources` 替换任意节点的渲染组件
 - **流式友好** — `parseDelay` 合并高频更新，`fitContent` 把滚动交给外层列表
 - **桌面 + Android** — 同一套代码，Android 走原生文件选择与静态链接
 
@@ -192,26 +192,6 @@ renderMark.setForestTheme()
 renderMark.setNeonTheme()
 ```
 
-### 节点渲染回调
-
-每种节点渲染完成后把 QML Item 传给对应的 `<type>NodeCallback`，默认 `null` 时跳过。调用时机在 `Component.onCompleted` 之后，可读取 `item.node`（role 快照）、`item.astStyle`、`item.renderMark`。
-
-| 节点 | 回调 | 节点 | 回调 |
-|---|---|---|---|
-| document | documentNodeCallback | strong | strongNodeCallback |
-| paragraph | paragraphNodeCallback | emphasis | emphasisNodeCallback |
-| heading | headingNodeCallback | strikethrough | strikethroughNodeCallback |
-| text | textNodeCallback | code | codeNodeCallback |
-| link | linkNodeCallback | code_block | codeBlockNodeCallback |
-| image | imageNodeCallback | block_quote | blockQuoteNodeCallback |
-| list | listNodeCallback | item | itemNodeCallback |
-| table | tableNodeCallback | table_header | tableHeaderNodeCallback |
-| table_row | tableRowNodeCallback | table_cell | tableCellNodeCallback |
-| thematic_break | thematicBreakNodeCallback | html_block | htmlBlockNodeCallback |
-| html_inline | htmlInlineNodeCallback | footnote_definition | footnoteDefinitionNodeCallback |
-| footnote_reference | footnoteReferenceNodeCallback | softbreak | softbreakNodeCallback |
-| linebreak | linebreakNodeCallback | unknown | unknownNodeCallback |
-
 ### 替换节点渲染组件
 
 `nodeSources` 把节点类型映射到渲染文件，外部可改写：
@@ -278,9 +258,9 @@ qmltestrunner -input tests/tst_render_mark.qml \
 
 - `MarkNode` 类删除：节点数据由 `MarkNodeModel` 的 role 提供，`MarkTree` 本身是顶层模型
 - `MarkTree.root`、`MarkNode.children` 移除：子节点统一用 `childModel`（`count` + `at(row)`）
-- `item.astNode` → `item.node`：回调与自定义组件拿到的都是 role 快照
+- `item.astNode` → `item.node`：节点组件拿到的都是 role 快照
 - `plainText()` → `plainText` role；`isXxx()` 方法改为比较 `node.type`
-- 大纲组件 `MarkOutline`、`scrollToHeading()` 与 `treeReady` 信号移除；大纲由使用方基于 `headingNodeCallback` 自行实现
+- 大纲组件 `MarkOutline`、`scrollToHeading()`、`treeReady` 信号与节点回调机制移除
 - `MarkTree.depthOf/contains/removeNode/replaceNode` 移除；`flatten/findAll/findFirst` 返回 role 快照
 - 新增继承态 role：`bold`、`italic`、`strikeout`、`underline`、`headingLevel`、`colorKind`、`indexInParent`、`listOrdered`、`listStart`、`blockQuoteDepth`
 
