@@ -12,16 +12,11 @@ import QtQuick
 Item {
     id: root
 
-    property var node: null
-    property var renderMark: null
+    required property var node
+    required property var renderMark
     property string formula: ""
 
-    readonly property var astStyle: renderMark ? renderMark.style : null
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm
-    }
+    readonly property var astStyle: renderMark.style
 
     width: mathItem.width
     implicitHeight: mathItem.height
@@ -30,8 +25,8 @@ Item {
     MathTextItem {
         id: mathItem
         latex: root.formula
-        fontSize: root.astStyle ? Math.round(root.astStyle.baseFontSize * 1.25) : 20
-        color: root.astStyle ? root.astStyle.textColor : "#1a1a2e"
+        fontSize: Math.round(root.astStyle.baseFontSize * 1.25)
+        color: root.astStyle.textColor
         padding: 4
         width: implicitWidth
         height: implicitHeight

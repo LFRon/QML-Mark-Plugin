@@ -8,18 +8,12 @@ import QtQuick
 Column {
     id: root
 
-    property var node: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property var cache: renderMark ? renderMark.compCache : null
-    property var renderMark: null
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
+    required property var node
+    readonly property var astStyle: renderMark.style
+    required property var renderMark
 
     Repeater {
-        model: root.node ? root.node.childModel : null
+        model: root.node.childModel
 
         MarkNodeComponent {
             renderMark: root.renderMark

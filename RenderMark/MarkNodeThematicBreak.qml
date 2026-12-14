@@ -10,23 +10,12 @@ import QtQuick
 Rectangle {
     id: root
 
-    property var node: null
-    property var renderMark: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
+    required property var node
+    required property var renderMark
+    readonly property var astStyle: renderMark.style
 
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
-
-    Binding on color {
-        value: root.astStyle.thematicBreakStyle.color
-        when: root.astStyle !== null
-    }
-    Binding on height {
-        value: root.astStyle ? root.astStyle.thematicBreakStyle.height : 2
-        when: root.astStyle !== null
-    }
+    color: root.astStyle.thematicBreakStyle.color
+    height: root.astStyle.thematicBreakStyle.height
 
     width: parent && parent.parent ? parent.parent.width : 0
 }

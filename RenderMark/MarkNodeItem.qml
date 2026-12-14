@@ -13,23 +13,17 @@ import QtQuick
 Row {
     id: root
 
-    property var node: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property var cache: renderMark ? renderMark.compCache : null
-    property var renderMark: null
+    required property var node
+    readonly property var astStyle: renderMark.style
+    required property var renderMark
 
-    readonly property bool isTasklist: node ? node.isTasklist : false
-    readonly property bool isChecked: node ? node.tasklistChecked : false
+    readonly property bool isTasklist: node.isTasklist
+    readonly property bool isChecked: node.tasklistChecked
 
     // Item index inside the parent list, provided by the model row.
-    property int _itemIndex: root.node ? root.node.indexInParent : 0
+    property int _itemIndex: root.node.indexInParent
 
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm
-    }
-
-    spacing: root.astStyle ? root.astStyle.itemStyle.bulletRightMargin : 8
+    spacing: root.astStyle.itemStyle.bulletRightMargin
 
     // Marker: checkbox for task items, bullet/number otherwise.
     Item {
@@ -44,14 +38,14 @@ Row {
             id: markerText
             visible: !root.isTasklist
             text: {
-                if (!root.node || !root.node.inList)
+                if (!root.node.inList)
                     return "•"
                 if (root.node.listOrdered)
                     return (root._itemIndex + root.node.listStart) + "."
                 return "•"
             }
-            color: root.astStyle ? root.astStyle.itemStyle.color : "#1a1a2e"
-            font.pixelSize: root.astStyle ? root.astStyle.itemStyle.fontSize : 14
+            color: root.astStyle.itemStyle.color
+            font.pixelSize: root.astStyle.itemStyle.fontSize
             y: root.isTasklist ? 0 : 0
         }
 
@@ -62,10 +56,10 @@ Row {
             height: 16
             radius: 3
             color: root.isChecked
-                ? (root.astStyle ? root.astStyle.linkStyle.color : "#2563eb")
+                ? (root.astStyle.linkStyle.color)
                 : "transparent"
             border.width: 1
-            border.color: root.astStyle ? root.astStyle.itemStyle.color : "#1a1a2e"
+            border.color: root.astStyle.itemStyle.color
 
             Text {
                 anchors.centerIn: parent

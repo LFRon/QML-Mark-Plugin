@@ -214,25 +214,17 @@ renderMark.setNeonTheme()
 
 ### 替换节点渲染组件
 
-`compCache` 暴露所有节点的组件，赋值即替换：
+`nodeSources` 把节点类型映射到渲染文件，外部可改写：
 
 ```qml
-Component {
-    id: myCodeBlock
-    Item {
-        property var node: null
-        property var renderMark: null
-        readonly property var astStyle: renderMark ? renderMark.style : null
-        function init(nodeData, rm) { node = nodeData; renderMark = rm }
-    }
+Component.onCompleted: {
+    renderMark.nodeSources.code_block = "MyCodeBlock.qml"
 }
-
-Component.onCompleted: compCache.codeBlock = myCodeBlock
 ```
 
-可替换键：`text`、`link`、`paragraph`、`heading`、`list`、`item`、`codeBlock`、`code`、`blockQuote`、`thematicBreak`、`table`、`tableHeader`、`tableRow`、`tableCell`、`image`、`document`、`strong`、`emphasis`、`strikethrough`、`htmlBlock`、`htmlInline`、`footnoteDefinition`、`footnoteReference`、`softbreak`、`linebreak`、`unknown`；未赋值的键保持内置实现。
+自定义文件与内置组件遵循同一约定：声明 `required property var node` 与 `required property var renderMark`，`node` 是模型行的 role 快照。相对路径以 `MarkNodeComponent.qml` 所在目录为基准，外部工程建议写绝对 URL；改动只影响之后创建的节点，已在屏的内容需重设 `markdown` / `tree` 才会重建。
 
-自定义组件须声明 `node` / `renderMark` 两个属性并实现 `init(nodeData, rm)`；`node` 是模型行的 role 快照，依赖它做绑定时用 `Binding { when: ... }`，避免初始化窗口中读到 `null`。
+可替换键为 cmark 类型字符串：`document`、`paragraph`、`heading`、`text`、`link`、`image`、`list`、`item`、`tasklist`、`code_block`、`code`、`block_quote`、`thematic_break`、`table`、`table_header`、`table_row`、`table_cell`、`strong`、`emph`、`strikethrough`、`html_block`、`html_inline`、`footnote_definition`、`footnote_reference`、`softbreak`、`linebreak`、`unknown`。
 
 ## 渲染架构
 
@@ -248,9 +240,9 @@ Component.onCompleted: compCache.codeBlock = myCodeBlock
 ```
 
 - **模型**：每层节点是一个 `MarkNodeModel`，行数据以 role 暴露（`type`/`content`/继承态/`childModel`）；`MarkTree` 就是顶层模型
-- **分发**：`MarkNodeComponent` 是 `Loader`，按 `node.type` 查表从 `compCache` 选组件，`onLoaded` 里调 `item.init(node, renderMark)`
+- **分发**：`MarkNodeComponent` 是 `Loader`，按 `node.type` 从 `nodeSources` 取文件，`setSource(url, { node, renderMark })` 在创建时注入属性
 - **递归**：块级节点进入 `MarkColumnNodeComponent` 遍历 `childModel`；行内节点由 `MarkInlineText` 拼一段富文本；表格用 `GridLayout` 扁平化排列，保证列宽对齐
-- **初始化**：`node` 是 role 快照，不存在父链；继承态（粗体、标题级别、列表序号）在模型构建期算好
+- **初始化**：组件声明 `required property`，属性随创建注入，不做 `init()` 与判空；`node` 是 role 快照，不存在父链，继承态在模型构建期算好
 - **样式**：`style` 是 `QtObject`，属性变更会通知全部绑定，切主题不重建组件
 
 ## 项目结构

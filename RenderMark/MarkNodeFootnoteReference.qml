@@ -10,27 +10,13 @@ import QtQuick
 Text {
     id: root
 
-    property var node: null
-    property var renderMark: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
+    required property var node
+    required property var renderMark
+    readonly property var astStyle: renderMark.style
 
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
+    text: "[" + root.node.content + "]"
 
-    Binding on text {
-        value: root.node ? "[" + root.node.content + "]" : ""
-        when: root.node !== null
-    }
+    color: root.astStyle.footnoteReferenceStyle.color
 
-    Binding on color {
-        value: root.astStyle.footnoteReferenceStyle.color
-        when: root.astStyle !== null
-    }
-
-    Binding on font.pixelSize {
-        value: root.astStyle.footnoteReferenceStyle.fontSize * 0.75
-        when: root.astStyle !== null
-    }
+    font.pixelSize: root.astStyle.footnoteReferenceStyle.fontSize * 0.75
 }

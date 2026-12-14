@@ -10,31 +10,17 @@ import QtQuick
 Text {
     id: root
 
-    property var node: null
-    property var renderMark: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
+    required property var node
+    required property var renderMark
+    readonly property var astStyle: renderMark.style
 
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
-
-    Binding on text {
-        value: root.node ? root.node.content : ""
-        when: root.node !== null
-    }
+    text: root.node.content
 
     textFormat: Text.PlainText
     wrapMode: Text.NoWrap
     width: implicitWidth
 
-    Binding on color {
-        value: root.astStyle.htmlBlockStyle.color
-        when: root.astStyle !== null
-    }
+    color: root.astStyle.htmlBlockStyle.color
 
-    Binding on font.pixelSize {
-        value: root.astStyle.htmlBlockStyle.fontSize
-        when: root.astStyle !== null
-    }
+    font.pixelSize: root.astStyle.htmlBlockStyle.fontSize
 }

@@ -13,36 +13,31 @@ import QtQuick.Layouts
 Rectangle {
     id: root
 
-    property var node: null
-    property var renderMark: null
+    required property var node
+    required property var renderMark
     property bool isHeaderRow: false
     property int alignment: 0
 
-    readonly property var astStyle: renderMark ? renderMark.style : null
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm
-    }
+    readonly property var astStyle: renderMark.style
 
     Layout.fillWidth: true
     Layout.fillHeight: true
 
     implicitWidth: Math.max(0, cellText.implicitWidth)
-        + (root.astStyle ? root.astStyle.tableStyle.cellPadding * 2 : 16)
+        + (root.astStyle.tableStyle.cellPadding * 2)
     implicitHeight: cellText.height
-        + (root.astStyle ? root.astStyle.tableStyle.cellPadding * 2 : 16)
+        + (root.astStyle.tableStyle.cellPadding * 2)
 
     color: root.isHeaderRow
-        ? (root.astStyle ? root.astStyle.tableStyle.headerBg : "transparent")
-        : (root.astStyle ? root.astStyle.tableStyle.cellBg : "transparent")
-    border.color: root.astStyle ? root.astStyle.tableStyle.borderColor : "#e2e8f0"
-    border.width: root.astStyle ? root.astStyle.tableStyle.borderWidth : 1
+        ? (root.astStyle.tableStyle.headerBg)
+        : (root.astStyle.tableStyle.cellBg)
+    border.color: root.astStyle.tableStyle.borderColor
+    border.width: root.astStyle.tableStyle.borderWidth
 
     MarkInlineText {
         id: cellText
-        x: root.astStyle ? root.astStyle.tableStyle.cellPadding : 8
-        y: root.astStyle ? root.astStyle.tableStyle.cellPadding : 8
+        x: root.astStyle.tableStyle.cellPadding
+        y: root.astStyle.tableStyle.cellPadding
         width: Math.max(0, root.width - x * 2)
         node: root.node
         renderMark: root.renderMark

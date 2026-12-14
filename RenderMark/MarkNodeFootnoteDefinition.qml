@@ -10,31 +10,16 @@ import QtQuick
 Row {
     id: root
 
-    property var node: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property var cache: renderMark ? renderMark.compCache : null
-    property var renderMark: null
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
+    required property var node
+    readonly property var astStyle: renderMark.style
+    required property var renderMark
 
     spacing: 4
 
     Text {
-        Binding on text {
-            value: root.node ? "[" + root.node.content + "]:" : ""
-            when: root.node !== null
-        }
-        Binding on color {
-            value: root.astStyle.footnoteDefinitionStyle.color
-            when: root.astStyle !== null
-        }
-        Binding on font.pixelSize {
-            value: root.astStyle.footnoteDefinitionStyle.fontSize * 0.85
-            when: root.astStyle !== null
-        }
+        text: "[" + root.node.content + "]:"
+        color: root.astStyle.footnoteDefinitionStyle.color
+        font.pixelSize: root.astStyle.footnoteDefinitionStyle.fontSize * 0.85
         anchors.top: parent.top
     }
 

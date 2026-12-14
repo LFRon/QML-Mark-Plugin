@@ -10,14 +10,9 @@ import QtQuick
 Item {
     id: root
 
-    property var node: null
-    property var renderMark: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
+    required property var node
+    required property var renderMark
+    readonly property var astStyle: renderMark.style
 
     width: 0
     height: 0

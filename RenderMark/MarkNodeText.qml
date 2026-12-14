@@ -12,24 +12,14 @@ import QtQuick.Controls
 Label {
     id: root
 
-    property var node: null
-    property var renderMark: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
+    required property var node
+    required property var renderMark
+    readonly property var astStyle: renderMark.style
 
-    function init(nodeData, rm) {
-        node = nodeData;
-        renderMark = rm;
-    }
-
-    Binding on text {
-        value: root.node ? root.node.content : ""
-        when: root.node !== null
-    }
+    text: root.node.content
 
     Binding on color {
         value: {
-            if (!root.node || !root.astStyle)
-                return "black"
             switch (root.node.colorKind) {
             case "link":          return root.astStyle.linkStyle.color
             case "strong":        return root.astStyle.strongStyle.color
@@ -39,13 +29,10 @@ Label {
             default:              return root.astStyle.textStyle.color
             }
         }
-        when: root.node !== null && root.astStyle !== null
     }
 
     Binding on font.pixelSize {
         value: {
-            if (!root.node || !root.astStyle)
-                return 14
             switch (root.node.headingLevel) {
             case 1: return root.astStyle.headingStyle.h1Size
             case 2: return root.astStyle.headingStyle.h2Size
@@ -56,29 +43,13 @@ Label {
             }
             return root.astStyle.textStyle.fontSize
         }
-        when: root.node !== null && root.astStyle !== null
     }
 
-    Binding on font.bold {
-        value: root.node && root.astStyle ? root.node.bold && root.astStyle.strongStyle.bold : false
-        when: root.node !== null && root.astStyle !== null
-    }
+    font.bold: root.node.bold && root.astStyle.strongStyle.bold
 
-    Binding on font.italic {
-        value: root.node && root.astStyle
-            ? root.node.italic && root.astStyle.emphasisStyle.italic : false
-        when: root.node !== null && root.astStyle !== null
-    }
+    font.italic: root.node.italic && root.astStyle.emphasisStyle.italic
 
-    Binding on font.underline {
-        value: root.node && root.astStyle
-            ? root.node.underline && root.astStyle.linkStyle.underline : false
-        when: root.node !== null && root.astStyle !== null
-    }
+    font.underline: root.node.underline && root.astStyle.linkStyle.underline
 
-    Binding on font.strikeout {
-        value: root.node && root.astStyle
-            ? root.node.strikeout && root.astStyle.strikethroughStyle.strikeout : false
-        when: root.node !== null && root.astStyle !== null
-    }
+    font.strikeout: root.node.strikeout && root.astStyle.strikethroughStyle.strikeout
 }

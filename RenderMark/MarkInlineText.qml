@@ -17,8 +17,8 @@ import QtQuick
 TextEdit {
     id: root
 
-    property var node: null
-    property var renderMark: null
+    required property var node
+    required property var renderMark
 
     /** 0 = paragraph/table cell; 1..6 = heading level. */
     property int headingLevel: 0
@@ -27,12 +27,7 @@ TextEdit {
     property bool isTableCell: false
     property bool isHeaderCell: false
 
-    readonly property var astStyle: renderMark ? renderMark.style : null
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm
-    }
+    readonly property var astStyle: renderMark.style
 
     function escapeHtml(value) {
         var text = value === undefined || value === null ? "" : String(value)
@@ -64,7 +59,7 @@ TextEdit {
         var value = String(url).trim()
         if (/^(file:|qrc:|data:image\/|https?:\/\/)/i.test(value))
             return value
-        if (renderMark && renderMark.baseUrl) {
+        if (renderMark.baseUrl) {
             var base = renderMark.baseUrl.toString()
             if (base.length && base.charAt(base.length - 1) !== "/")
                 base += "/"
@@ -74,7 +69,7 @@ TextEdit {
     }
 
     function renderChildren(node) {
-        if (!node || !node.childModel)
+        if (!node.childModel)
             return ""
         var children = node.childModel
         var out = ""
@@ -84,9 +79,6 @@ TextEdit {
     }
 
     function renderNode(node) {
-        if (!node)
-            return ""
-
         var type = node.type
         if (type === "text")
             return escapeHtml(node.content)
@@ -102,8 +94,8 @@ TextEdit {
             return "<s>" + renderChildren(node) + "</s>"
 
         if (type === "code") {
-            var codeColor = astStyle ? astStyle.codeStyle.color : "#1a1a2e"
-            var codeBg = astStyle ? astStyle.codeStyle.background : "#f1f5f9"
+            var codeColor = astStyle.codeStyle.color
+            var codeBg = astStyle.codeStyle.background
             return "<span style=\"font-family:monospace; color:" + codeColor
                 + "; background-color:" + codeBg + ";\">"
                 + escapeHtml(node.content) + "</span>"
@@ -112,9 +104,9 @@ TextEdit {
         if (type === "link") {
             var label = renderChildren(node)
             var href = node.url || ""
-            if (!renderMark || !renderMark.isSafeUrl(href))
+            if (!renderMark.isSafeUrl(href))
                 return label
-            var linkColor = astStyle ? astStyle.linkStyle.color : "#2563eb"
+            var linkColor = astStyle.linkStyle.color
             return "<a href=\"" + escapeAttr(href) + "\" style=\"color:" + linkColor
                 + "; text-decoration:underline;\">" + label + "</a>"
         }
@@ -130,7 +122,7 @@ TextEdit {
             if (!isSafeImageSource(src))
                 return escapeHtml(alt || src)
             var resolved = resolveImageSource(src)
-            if (!renderMark || !renderMark.isSafeUrl(resolved))
+            if (!renderMark.isSafeUrl(resolved))
                 return escapeHtml(alt || resolved)
             return "<a href=\"" + escapeAttr(resolved) + "\">"
                 + qsTr("[图片: %1]").arg(escapeHtml(alt || resolved)) + "</a>"
@@ -149,8 +141,6 @@ TextEdit {
     }
 
     readonly property int effectiveFontSize: {
-        if (!astStyle)
-            return 14
         if (headingLevel >= 1 && headingLevel <= 6) {
             switch (headingLevel) {
             case 1: return astStyle.headingStyle.h1Size
@@ -187,7 +177,7 @@ TextEdit {
     font.pixelSize: effectiveFontSize
     font.bold: headingLevel > 0 || isHeaderCell
 
-    text: root.node ? root.renderChildren(root.node) : ""
+    text: root.renderChildren(root.node)
 
     onLinkActivated: function(link) {
         if (root.renderMark)

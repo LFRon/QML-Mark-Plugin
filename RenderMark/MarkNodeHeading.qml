@@ -9,5 +9,5 @@ pragma ComponentBehavior: Bound
 MarkInlineText {
     id: root
 
-    headingLevel: root.node && root.node.level > 0 ? root.node.level : 1
+    headingLevel: root.node.level > 0 ? root.node.level : 1
 }

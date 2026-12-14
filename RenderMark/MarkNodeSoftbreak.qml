@@ -10,24 +10,13 @@ import QtQuick
 Text {
     id: root
 
-    property var node: null
-    property var renderMark: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
+    required property var node
+    required property var renderMark
+    readonly property var astStyle: renderMark.style
 
     text: " "
 
-    Binding on color {
-        value: root.astStyle.textStyle.color
-        when: root.astStyle !== null
-    }
+    color: root.astStyle.textStyle.color
 
-    Binding on font.pixelSize {
-        value: root.astStyle.textStyle.fontSize
-        when: root.astStyle !== null
-    }
+    font.pixelSize: root.astStyle.textStyle.fontSize
 }

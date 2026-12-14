@@ -13,17 +13,12 @@ import QtQuick.Layouts
 Rectangle {
     id: root
 
-    property var node: null
-    property var renderMark: null
+    required property var node
+    required property var renderMark
 
-    readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property string code: root.node ? root.node.content : ""
-    readonly property string language: root.node ? root.node.language : ""
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm
-    }
+    readonly property var astStyle: renderMark.style
+    readonly property string code: root.node.content
+    readonly property string language: root.node.language
 
     function copyAll() {
         codeEdit.selectAll()
@@ -31,16 +26,16 @@ Rectangle {
         codeEdit.deselect()
     }
 
-    width: contentColumn.implicitWidth + (root.astStyle ? root.astStyle.codeBlockStyle.padding * 2 : 24)
-    implicitHeight: contentColumn.implicitHeight + (root.astStyle ? root.astStyle.codeBlockStyle.padding * 2 : 24)
+    width: contentColumn.implicitWidth + (root.astStyle.codeBlockStyle.padding * 2)
+    implicitHeight: contentColumn.implicitHeight + (root.astStyle.codeBlockStyle.padding * 2)
     height: implicitHeight
-    color: root.astStyle ? root.astStyle.codeBlockStyle.background : "#f8fafc"
-    radius: root.astStyle ? root.astStyle.codeBlockStyle.radius : 4
+    color: root.astStyle.codeBlockStyle.background
+    radius: root.astStyle.codeBlockStyle.radius
 
     Column {
         id: contentColumn
-        x: root.astStyle ? root.astStyle.codeBlockStyle.padding : 12
-        y: root.astStyle ? root.astStyle.codeBlockStyle.padding : 12
+        x: root.astStyle.codeBlockStyle.padding
+        y: root.astStyle.codeBlockStyle.padding
         spacing: 6
 
         RowLayout {
@@ -51,14 +46,14 @@ Rectangle {
                 implicitWidth: langLabel.implicitWidth + 16
                 implicitHeight: langLabel.implicitHeight + 8
                 radius: 4
-                color: root.astStyle ? root.astStyle.codeBlockStyle.langLabelBackground : Qt.rgba(0, 0, 0, 0.05)
+                color: root.astStyle.codeBlockStyle.langLabelBackground
 
                 Text {
                     id: langLabel
                     anchors.centerIn: parent
                     text: root.language
-                    color: root.astStyle ? root.astStyle.codeBlockStyle.langLabelColor : "#1a1a2e"
-                    font.pixelSize: root.astStyle ? root.astStyle.codeBlockStyle.fontSize * 0.8 : 11
+                    color: root.astStyle.codeBlockStyle.langLabelColor
+                    font.pixelSize: root.astStyle.codeBlockStyle.fontSize * 0.8
                     font.family: "monospace"
                 }
             }
@@ -79,8 +74,8 @@ Rectangle {
                     id: copyLabel
                     anchors.centerIn: parent
                     text: qsTr("复制")
-                    color: root.astStyle ? root.astStyle.codeBlockStyle.langLabelColor : "#1a1a2e"
-                    font.pixelSize: root.astStyle ? root.astStyle.codeBlockStyle.fontSize * 0.8 : 11
+                    color: root.astStyle.codeBlockStyle.langLabelColor
+                    font.pixelSize: root.astStyle.codeBlockStyle.fontSize * 0.8
                 }
 
                 MouseArea {
@@ -118,8 +113,8 @@ Rectangle {
                 rightPadding: 0
                 topPadding: 0
                 bottomPadding: 0
-                color: root.astStyle ? root.astStyle.codeBlockStyle.color : "#1a1a2e"
-                font.pixelSize: root.astStyle ? root.astStyle.codeBlockStyle.fontSize : 14
+                color: root.astStyle.codeBlockStyle.color
+                font.pixelSize: root.astStyle.codeBlockStyle.fontSize
                 font.family: "monospace"
             }
         }

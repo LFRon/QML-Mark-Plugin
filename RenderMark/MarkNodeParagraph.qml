@@ -12,17 +12,12 @@ import QtQuick
 Item {
     id: root
 
-    property var node: null
-    property var renderMark: null
+    required property var node
+    required property var renderMark
 
-    readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property string soleMathFormula: root.node ? root.node.soleMathFormula : ""
-    readonly property string soleImageUrl: root.node ? root.node.soleImageUrl : ""
-
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm
-    }
+    readonly property var astStyle: renderMark.style
+    readonly property string soleMathFormula: root.node.soleMathFormula
+    readonly property string soleImageUrl: root.node.soleImageUrl
 
     width: root.soleMathFormula !== ""
         ? mathLoader.width
@@ -43,12 +38,11 @@ Item {
         id: mathLoader
         active: root.soleMathFormula !== ""
         sourceComponent: Component {
-            MarkNodeMathBlock {}
-        }
-        onLoaded: {
-            item.node = Qt.binding(() => root.node)
-            item.renderMark = Qt.binding(() => root.renderMark)
-            item.formula = Qt.binding(() => root.soleMathFormula)
+            MarkNodeMathBlock {
+                node: root.node
+                renderMark: root.renderMark
+                formula: root.soleMathFormula
+            }
         }
     }
 
@@ -56,11 +50,10 @@ Item {
         id: imageLoader
         active: root.soleImageUrl !== ""
         sourceComponent: Component {
-            MarkNodeImage {}
-        }
-        onLoaded: {
-            item.node = Qt.binding(() => ({ url: root.soleImageUrl }))
-            item.renderMark = Qt.binding(() => root.renderMark)
+            MarkNodeImage {
+                node: ({ url: root.soleImageUrl })
+                renderMark: root.renderMark
+            }
         }
     }
 }

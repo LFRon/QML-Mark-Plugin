@@ -3,8 +3,8 @@ import QtQuick
 /**
  * @brief AST 节点分发器
  *
- * 按 node.type 从 renderMark.compCache 选择组件，通过 Loader 动态加载；
- * 加载完成后统一派发节点级回调 `<type>NodeCallback`，叶子组件无需自行处理。
+ * 按 node.type 从 renderMark.nodeSources 取渲染文件，通过 setSource 在创建时
+ * 直接传入 node / renderMark；加载完成后派发节点级回调。
  */
 Loader {
     id: root
@@ -12,7 +12,7 @@ Loader {
     /** @brief 模型行快照（role 组装出的只读对象） */
     required property var node
 
-    property var renderMark: null
+    required property var renderMark
 
     /** type 字符串 → RenderMark 上回调属性名的映射（缺省走 unknownNodeCallback） */
     readonly property var _typeToCallback: ({
@@ -44,41 +44,12 @@ Loader {
         "linebreak":           "linebreakNodeCallback"
     })
 
-    /** type 字符串 → compCache 属性名的映射 */
-    readonly property var _typeToComponentKey: ({
-        "document":            "document",
-        "paragraph":           "paragraph",
-        "heading":             "heading",
-        "text":                "text",
-        "link":                "link",
-        "image":               "image",
-        "list":                "list",
-        "item":                "item",
-        "tasklist":            "item",
-        "code_block":          "codeBlock",
-        "code":                "code",
-        "block_quote":         "blockQuote",
-        "thematic_break":      "thematicBreak",
-        "table":               "table",
-        "table_header":        "tableHeader",
-        "table_row":           "tableRow",
-        "table_cell":          "tableCell",
-        "strong":              "strong",
-        "emph":                "emphasis",
-        "strikethrough":       "strikethrough",
-        "html_inline":         "htmlInline",
-        "footnote_definition": "footnoteDefinition",
-        "footnote_reference":  "footnoteReference",
-        "softbreak":           "softbreak",
-        "linebreak":           "linebreak"
-    })
-
     /**
      * 统一派发节点渲染完成回调。
      * 由 onLoaded 通过 Qt.callLater 调度，保证 item / node / renderMark 已就绪。
      */
     function _dispatchCallback() {
-        if (!root.renderMark || !root.node || !item)
+        if (!item)
             return
         var key = root._typeToCallback[root.node.type] || "unknownNodeCallback"
         var cb = root.renderMark[key]
@@ -86,24 +57,18 @@ Loader {
             cb(item)
     }
 
-    sourceComponent: {
-        if (!root.node || !root.renderMark)
-            return null
-        var cache = root.renderMark.compCache
-        if (!cache)
-            return null
-        var key = root._typeToComponentKey[root.node.type]
-        return key ? cache[key] : null
+    /** 按当前 node.type 取渲染文件，并在创建时注入属性 */
+    function _load() {
+        var url = root.renderMark.nodeSources[root.node.type] || ""
+        if (url)
+            root.setSource(url, { node: root.node, renderMark: root.renderMark })
+        else
+            root.setSource("")
     }
 
-    onLoaded: {
-        if (item && item.init)
-            item.init(root.node, root.renderMark)
-        Qt.callLater(_dispatchCallback)
-    }
+    Component.onCompleted: _load()
+    onNodeChanged: _load()
+    onRenderMarkChanged: _load()
 
-    onNodeChanged: {
-        if (item && item.init && root.node !== null)
-            item.init(root.node, root.renderMark)
-    }
+    onLoaded: Qt.callLater(_dispatchCallback)
 }

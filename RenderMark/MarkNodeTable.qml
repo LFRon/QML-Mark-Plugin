@@ -13,13 +13,13 @@ import QtQuick.Layouts
 GridLayout {
     id: root
 
-    property var node: null
-    property var renderMark: null
+    required property var node
+    required property var renderMark
 
-    readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property var alignments: root.node ? root.node.alignments : []
+    readonly property var astStyle: renderMark.style
+    readonly property var alignments: root.node.alignments
     readonly property var cellModel: {
-        if (!root.node || !root.node.childModel)
+        if (!root.node.childModel)
             return []
         var flat = []
         var rows = root.node.childModel
@@ -33,12 +33,7 @@ GridLayout {
         return flat
     }
 
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm
-    }
-
-    columns: root.node ? root.node.columns : 1
+    columns: root.node.columns
     rowSpacing: 0
     columnSpacing: 0
 

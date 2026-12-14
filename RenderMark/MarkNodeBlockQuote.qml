@@ -10,41 +10,23 @@ import QtQuick
 Rectangle {
     id: root
 
-    property var node: null
-    readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property var cache: renderMark ? renderMark.compCache : null
-    property var renderMark: null
+    required property var node
+    readonly property var astStyle: renderMark.style
+    required property var renderMark
 
-    function init(nodeData, rm) {
-        node = nodeData
-        renderMark = rm;
-    }
-
-    Binding on color {
-        value: root.astStyle.blockQuoteStyle.background
-        when: root.astStyle !== null
-    }
-    Binding on radius {
-        value: root.astStyle ? root.astStyle.blockQuoteStyle.radius : 4
-        when: root.astStyle !== null
-    }
+    color: root.astStyle.blockQuoteStyle.background
+    radius: root.astStyle.blockQuoteStyle.radius
 
     width: leftBar.width + contentColumn.implicitWidth
-        + (root.astStyle ? root.astStyle.blockQuoteStyle.leftPadding : 12)
+        + (root.astStyle.blockQuoteStyle.leftPadding)
     height: contentColumn.implicitHeight
 
     // 左侧竖线
     Rectangle {
         id: leftBar
-        Binding on width {
-            value: root.astStyle.blockQuoteStyle.borderWidth
-            when: root.astStyle !== null
-        }
+        width: root.astStyle.blockQuoteStyle.borderWidth
         height: root.height
-        Binding on color {
-            value: root.astStyle.blockQuoteStyle.borderColor
-            when: root.astStyle !== null
-        }
+        color: root.astStyle.blockQuoteStyle.borderColor
         radius: 2
     }
 
@@ -53,7 +35,7 @@ Rectangle {
         id: contentColumn
         anchors.left: leftBar.right
         anchors.top: parent.top
-        anchors.leftMargin: root.astStyle ? root.astStyle.blockQuoteStyle.leftPadding : 12
+        anchors.leftMargin: root.astStyle.blockQuoteStyle.leftPadding
         node: root.node
         renderMark: root.renderMark
     }

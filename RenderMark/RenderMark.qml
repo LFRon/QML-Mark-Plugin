@@ -288,81 +288,42 @@ Flickable {
     property var unknownNodeCallback: null
 
     /**
-     * @brief 组件缓存对外别名
+     * @brief 节点类型 → 渲染组件文件
      *
-     * 外部可通过 `renderMark.compCache.xxx = customComponent` 替换任意节点的渲染组件。
-     * 例如：renderMark.compCache.codeBlock = myCustomCodeBlockComponent
+     * Loader 在创建节点时按 type 取这里的文件并用 setSource 传入属性。
+     * 外部可整体替换或改写某一项来定制渲染：
+     *   renderMark.nodeSources.code_block = "MyCodeBlock.qml"
+     * 相对路径以 MarkNodeComponent.qml 所在目录为基准，外部文件建议用绝对 URL。
      */
-    property alias compCache: _compCache
-
-    /**
-     * @brief 组件缓存，避免重复解析 QML 文件
-     *
-     * 每个节点类型对应一个可写的 `property Component`，默认指向内置 _defaultXxx 实现，
-     * 外部赋值后 MarkNodeComponent.sourceComponent 会自动选用新组件。
-     */
-    Item {
-        id: _compCache
-        visible: false
-        width: 0
-        height: 0
-
-        // 各类节点对应的渲染 Component，外部可重新赋值以替换默认实现
-        property Component text:               _defaultText
-        property Component link:               _defaultLink
-        property Component paragraph:          _defaultParagraph
-        property Component heading:            _defaultHeading
-        property Component list:               _defaultList
-        property Component item:               _defaultItem
-        property Component codeBlock:          _defaultCodeBlock
-        property Component code:               _defaultCode
-        property Component blockQuote:         _defaultBlockQuote
-        property Component thematicBreak:      _defaultThematicBreak
-        property Component table:              _defaultTable
-        property Component tableCell:          _defaultTableCell
-        property Component image:              _defaultImage
-        property Component document:           _defaultDocument
-        property Component strong:             _defaultStrong
-        property Component emphasis:           _defaultEmphasis
-        property Component strikethrough:      _defaultStrikethrough
-        property Component htmlBlock:          _defaultHtmlBlock
-        property Component htmlInline:         _defaultHtmlInline
-        property Component footnoteDefinition: _defaultFootnoteDefinition
-        property Component footnoteReference:  _defaultFootnoteReference
-        property Component softbreak:          _defaultSoftbreak
-        property Component linebreak:          _defaultLinebreak
-        property Component unknown:            _defaultUnknown
-        property Component tableHeader:        _defaultTableHeader
-        property Component tableRow:           _defaultTableRow
-
-        // 内置默认组件实现
-        Component { id: _defaultText;               MarkNodeText {} }
-        Component { id: _defaultLink;               MarkNodeLink {} }
-        Component { id: _defaultParagraph;          MarkNodeParagraph {} }
-        Component { id: _defaultHeading;            MarkNodeHeading {} }
-        Component { id: _defaultList;               MarkColumnNodeComponent {} }
-        Component { id: _defaultItem;               MarkNodeItem {} }
-        Component { id: _defaultCodeBlock;          MarkNodeCodeBlock {} }
-        Component { id: _defaultCode;               MarkNodeCode {} }
-        Component { id: _defaultBlockQuote;         MarkNodeBlockQuote {} }
-        Component { id: _defaultThematicBreak;      MarkNodeThematicBreak {} }
-        Component { id: _defaultTable;              MarkNodeTable {} }
-        Component { id: _defaultTableCell;          MarkNodeTableCell {} }
-        Component { id: _defaultImage;              MarkNodeImage {} }
-        Component { id: _defaultDocument;           MarkNodeDocument {} }
-        Component { id: _defaultStrong;             MarkNodeStrong {} }
-        Component { id: _defaultEmphasis;           MarkNodeEmphasis {} }
-        Component { id: _defaultStrikethrough;      MarkNodeStrikethrough {} }
-        Component { id: _defaultHtmlBlock;          MarkNodeHtmlBlock {} }
-        Component { id: _defaultHtmlInline;         MarkNodeHtmlInline {} }
-        Component { id: _defaultFootnoteDefinition; MarkNodeFootnoteDefinition {} }
-        Component { id: _defaultFootnoteReference;  MarkNodeFootnoteReference {} }
-        Component { id: _defaultSoftbreak;          MarkNodeSoftbreak {} }
-        Component { id: _defaultLinebreak;          MarkNodeLinebreak {} }
-        Component { id: _defaultUnknown;            MarkNodeUnknown {} }
-        Component { id: _defaultTableHeader;        MarkRowNodeComponent {} }
-        Component { id: _defaultTableRow;           MarkRowNodeComponent {} }
-    }
+    property var nodeSources: ({
+        "document":            "MarkNodeDocument.qml",
+        "paragraph":           "MarkNodeParagraph.qml",
+        "heading":             "MarkNodeHeading.qml",
+        "text":                "MarkNodeText.qml",
+        "link":                "MarkNodeLink.qml",
+        "image":               "MarkNodeImage.qml",
+        "list":                "MarkColumnNodeComponent.qml",
+        "item":                "MarkNodeItem.qml",
+        "tasklist":            "MarkNodeItem.qml",
+        "code_block":          "MarkNodeCodeBlock.qml",
+        "code":                "MarkNodeCode.qml",
+        "block_quote":         "MarkNodeBlockQuote.qml",
+        "thematic_break":      "MarkNodeThematicBreak.qml",
+        "table":               "MarkNodeTable.qml",
+        "table_header":        "MarkRowNodeComponent.qml",
+        "table_row":           "MarkRowNodeComponent.qml",
+        "table_cell":          "MarkNodeTableCell.qml",
+        "strong":              "MarkNodeStrong.qml",
+        "emph":                "MarkNodeEmphasis.qml",
+        "strikethrough":       "MarkNodeStrikethrough.qml",
+        "html_block":          "MarkNodeHtmlBlock.qml",
+        "html_inline":         "MarkNodeHtmlInline.qml",
+        "footnote_definition": "MarkNodeFootnoteDefinition.qml",
+        "footnote_reference":  "MarkNodeFootnoteReference.qml",
+        "softbreak":           "MarkNodeSoftbreak.qml",
+        "linebreak":           "MarkNodeLinebreak.qml",
+        "unknown":             "MarkNodeUnknown.qml"
+    })
 
     // -----------------------------------------------------------------------
     // 主题切换函数
@@ -639,8 +600,6 @@ Flickable {
             return true
         return scheme === "data" && /^data:image\//i.test(value)
     }
-
-
 
     // Flickable 内容区域
     contentWidth: contentRectangle.width
