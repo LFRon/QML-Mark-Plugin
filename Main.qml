@@ -213,6 +213,7 @@ Window {
                     Binding on height {
                         when: !renderMark.fitContent
                         value: Math.max(0, renderViewport.height - 32)
+                        restoreMode: Binding.RestoreNone
                     }
                 }
             }

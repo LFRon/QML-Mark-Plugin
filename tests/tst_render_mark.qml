@@ -18,10 +18,16 @@ TestCase {
     Component {
         id: dynamicComponent
         RenderMark {
+            id: dynamicRenderItem
             width: 160
-            height: 120
             fitContent: false
             animate: false
+
+            Binding on height {
+                when: !dynamicRenderItem.fitContent
+                value: 120
+                restoreMode: Binding.RestoreNone
+            }
         }
     }
 
@@ -259,6 +265,19 @@ TestCase {
         tryVerify(function() {
             return item.height === item.contentHeight && item.contentHeight > 120
         })
+
+        item.fitContent = false
+        compare(item.height, 120)
+        item.markdown = "# reopened"
+        tryCompare(item.renderModel, "count", 1)
+        tryVerify(function() { return item.contentHeight > 0 })
+
+        item.fitContent = true
+        tryVerify(function() {
+            return item.height === item.contentHeight && item.contentHeight > 0
+        })
+        item.fitContent = false
+        compare(item.height, 120)
 
         item.markdown = ""
         tryCompare(item, "contentHeight", 0)

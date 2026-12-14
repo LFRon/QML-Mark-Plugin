@@ -63,12 +63,14 @@ MarkRenderHost {
     /** @brief 投影时可展开的透明容器类型 */
     property alias transparentTypes: _renderModel.transparentTypes
 
-    implicitHeight: fitContent ? contentHeight : 0
+    implicitHeight: fitContent ? fullContentLoader.height : 0
     interactive: false
 
     Binding on height {
         when: root.fitContent
-        value: root.contentHeight
+        value: fullContentLoader.height
+        // 退出时保留当前值，避免覆盖动态视口 Binding 刚恢复的高度。
+        restoreMode: Binding.RestoreNone
     }
 
     // 内置 Mark 解析器
@@ -141,23 +143,18 @@ MarkRenderHost {
     // Flickable 内容区域
     contentWidth: fitContent
         ? contentRectangle.width
-        : (contentRectangle.activeLoader.item
-           ? contentRectangle.activeLoader.item.contentWidth : width)
+        : (dynamicContentLoader.item ? dynamicContentLoader.item.contentWidth : width)
     contentHeight: fitContent
         ? contentRectangle.height
-        : (contentRectangle.activeLoader.item
-           ? contentRectangle.activeLoader.item.contentHeight : 0)
+        : (dynamicContentLoader.item ? dynamicContentLoader.item.contentHeight : 0)
     clip: true
 
     Rectangle {
         id: contentRectangle
 
-        readonly property Loader activeLoader: root.fitContent
-            ? fullContentLoader : dynamicContentLoader
-
         color: root.bgColor
-        width: activeLoader.width
-        height: activeLoader.height
+        width: root.fitContent ? fullContentLoader.width : root.width
+        height: root.fitContent ? fullContentLoader.height : root.height
 
         Loader {
             id: dynamicContentLoader
