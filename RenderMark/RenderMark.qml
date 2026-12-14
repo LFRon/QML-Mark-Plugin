@@ -58,6 +58,12 @@ MarkRenderHost {
     /** @brief 内置 Markdown 解析器，可直接调用 parse / parseFile / toHtml */
     property alias parser: _mark
 
+    /** @brief 当前数据原型的派生渲染模型 */
+    property alias renderModel: _renderModel
+
+    /** @brief 投影时可展开的透明容器类型 */
+    property alias transparentTypes: _renderModel.transparentTypes
+
     implicitHeight: contentHeight
     height: fitContent ? contentHeight : implicitHeight
     interactive: !fitContent
@@ -65,6 +71,11 @@ MarkRenderHost {
     // 内置 Mark 解析器
     Mark {
         id: _mark
+    }
+
+    MarkRenderModel {
+        id: _renderModel
+        tree: root.tree
     }
 
     // Coalesce streaming updates when requested; parseDelay 0 stays immediate.
