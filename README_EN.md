@@ -15,7 +15,7 @@ A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a la
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
 - **Six themes** — Daylight / Midnight / Glacier / Caramel / Forest / Neon, switched at runtime
 - **Component overrides** — replace any node renderer through `nodeSources`
-- **Streaming-friendly** — `parseDelay` coalesces frequent updates, `fitContent` hands scrolling to the outer list
+- **Adaptive embedding** — `fitContent` hands scrolling to the outer list
 - **Desktop + Android** — one code base, native file picking and static linking on Android
 
 ## Quick Start
@@ -179,7 +179,6 @@ RenderMark {
 | `baseFontSize` / `bgColor` | base font size / background color |
 | `fitContent` | size to content and let an outer ListView scroll |
 | `animate` | per-block fade-in, turn off for token streaming |
-| `parseDelay` | minimum interval between re-parses while streaming (ms) |
 
 ### Themes
 

@@ -15,7 +15,7 @@
 - **CJK 友好解析（默认）** — 使用修正 emphasis/strikethrough flanking 规则的 cmark-gfm fork
 - **6 套主题** — Daylight / Midnight / Glacier / Caramel / Forest / Neon，运行时切换即时生效
 - **节点组件替换** — 通过 `nodeSources` 替换任意节点的渲染组件
-- **流式友好** — `parseDelay` 合并高频更新，`fitContent` 把滚动交给外层列表
+- **自适应嵌入** — `fitContent` 把滚动交给外层列表
 - **桌面 + Android** — 同一套代码，Android 走原生文件选择与静态链接
 
 ## 快速开始
@@ -179,7 +179,6 @@ RenderMark {
 | `baseFontSize` / `bgColor` | 基础字号 / 背景色 |
 | `fitContent` | 高度跟随内容，滚动交给外层 ListView |
 | `animate` | 块淡入动画，流式输出时可关 |
-| `parseDelay` | 流式更新时的最小解析间隔（毫秒） |
 
 ### 切换主题
 

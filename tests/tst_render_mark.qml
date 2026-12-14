@@ -90,18 +90,6 @@ TestCase {
         item.destroy()
     }
 
-    function test_disabling_parse_delay_flushes_pending_parse() {
-        var item = renderComponent.createObject(this)
-        item.parseDelay = 100
-        item.markdown = "# pending"
-        wait(10)
-        item.parseDelay = 0
-        wait(20)
-        verify(item.tree !== null)
-        verify(item.contentHeight > 0)
-        item.destroy()
-    }
-
     function test_long_paragraph_expands() {
         var item = create("这是一个很长的中文段落，用来验证宽度是否随内容增长，而不是被父宽截断。"
                           + "这是第二段很长的内容。")
