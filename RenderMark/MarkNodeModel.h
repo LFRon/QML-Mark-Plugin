@@ -8,6 +8,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class MarkNodeModel;
 
@@ -16,9 +17,47 @@ class MarkNodeModel;
  *
  * 每行对应一个 Markdown 节点，子节点由 childModel 持有，形成分层模型。
  * bold/italic/headingLevel 等继承态字段在构建期算好，QML 侧无需回溯父链。
+ *
+ * 以 QML 值类型 markNodeRow 暴露：QML 侧拿到的是副本，字段对应模型 role；
+ * childModel 指向的子模型由父模型持有，QML 侧不得释放。
  */
 struct RENDERMARK_EXPORT MarkNodeRow
 {
+    Q_GADGET
+    QML_VALUE_TYPE(markNodeRow)
+    QML_STRUCTURED_VALUE
+
+    Q_PROPERTY(QString type MEMBER type)
+    Q_PROPERTY(QString content MEMBER content)
+    Q_PROPERTY(QString plainText MEMBER plainText)
+    Q_PROPERTY(QString language MEMBER language)
+    Q_PROPERTY(QString url MEMBER url)
+    Q_PROPERTY(QString title MEMBER title)
+    Q_PROPERTY(int level MEMBER level)
+    Q_PROPERTY(bool ordered MEMBER ordered)
+    Q_PROPERTY(int start MEMBER start)
+    Q_PROPERTY(bool isTasklist READ isTasklist)
+    Q_PROPERTY(bool tasklistChecked MEMBER tasklistChecked)
+    Q_PROPERTY(int columns MEMBER columns)
+    Q_PROPERTY(QVariantList alignments MEMBER alignments)
+    Q_PROPERTY(bool isHeader MEMBER isHeader)
+    Q_PROPERTY(int alignment MEMBER alignment)
+    Q_PROPERTY(bool bold MEMBER bold)
+    Q_PROPERTY(bool italic MEMBER italic)
+    Q_PROPERTY(bool strikeout MEMBER strikeout)
+    Q_PROPERTY(bool underline MEMBER underline)
+    Q_PROPERTY(int headingLevel MEMBER headingLevel)
+    Q_PROPERTY(QString colorKind MEMBER colorKind)
+    Q_PROPERTY(bool inList MEMBER inList)
+    Q_PROPERTY(bool listOrdered MEMBER listOrdered)
+    Q_PROPERTY(int listStart MEMBER listStart)
+    Q_PROPERTY(int indexInParent MEMBER indexInParent)
+    Q_PROPERTY(int blockQuoteDepth MEMBER blockQuoteDepth)
+    Q_PROPERTY(QString soleMathFormula MEMBER soleMathFormula)
+    Q_PROPERTY(QString soleImageUrl MEMBER soleImageUrl)
+    Q_PROPERTY(MarkNodeModel *childModel MEMBER childModel)
+
+public:
     QString type;              /**< cmark 类型字符串，如 "paragraph"、"text" */
     QString content;           /**< text/code/code_block 的字面量 */
     QString plainText;         /**< 整棵子树拼接出的纯文本 */
@@ -47,7 +86,12 @@ struct RENDERMARK_EXPORT MarkNodeRow
     QString soleMathFormula;   /**< 段落的唯一公式内容，空串表示不是数学段 */
     QString soleImageUrl;      /**< 段落唯一图片的地址，空串表示不是图片段 */
     MarkNodeModel *childModel = nullptr; /**< 子节点模型，叶子为 nullptr */
+
+    /** @return 该行是否为任务列表项；对应模型 role isTasklist */
+    bool isTasklist() const { return type == QStringLiteral("tasklist"); }
 };
+
+Q_DECLARE_METATYPE(MarkNodeRow)
 
 /**
  * @brief 一层节点的列表模型
@@ -58,6 +102,7 @@ struct RENDERMARK_EXPORT MarkNodeRow
 class RENDERMARK_EXPORT MarkNodeModel : public QAbstractListModel
 {
     Q_OBJECT
+    QML_ANONYMOUS
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
