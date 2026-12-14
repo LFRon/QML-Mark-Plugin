@@ -2,14 +2,15 @@
 
 [English](./README_EN.md)
 
-基于 **Qt 6 + QML** 的原生 Markdown 渲染器：`cmark-gfm` 把文本解析成分层的节点模型，QML 组件按 role 递归渲染，不依赖 WebEngine。仓库同时提供可复用的 `RenderMark` 库（`find_package(RenderMark)`）和一个演示程序。
+基于 **Qt 6 + QML** 的原生 Markdown 渲染器：`cmark-gfm` 把文本解析成分层的节点数据模型，再投影成有序的渲染块列表，由 QML 组件按 role 渲染；支持动态渲染与全量渲染两种视图，不依赖 WebEngine。仓库同时提供可复用的 `RenderMark` 库（`find_package(RenderMark)`）和一个演示程序。
 
 ![运行效果](./readme_res/run.png)
 
 ## 特性
 
 - **纯 QML 渲染** — 无内嵌浏览器，内存与启动开销都小
-- **分层数据模型** — 每层节点都是 `QAbstractListModel`，行数据以 role 暴露，组件按 role 渲染并可整体替换
+- **数据模型 → 渲染模型** — `MarkTree` 保留完整分层结构；`MarkRenderModel` 将其投影为视图可直接遍历的有序块列表，视图与 AST 结构解耦
+- **双渲染视图** — 动态渲染 `MarkBlockView` 按可见区域惰性创建块并自管滚动；全量渲染 `MarkBlockRepeater` 一次创建全部块、尺寸随内容；两者共享同一份渲染模型与节点分发
 - **GFM 扩展** — 表格、删除线、任务列表、自动链接
 - **块级数学公式（可选）** — `$$...$$` 与 `\[...\]` 由 JKQTMathText 原生排版，缺失时回退纯文本；行内 `$...$` 保持文本
 - **CJK 友好解析（默认）** — 使用修正 emphasis/strikethrough flanking 规则的 cmark-gfm fork
@@ -173,12 +174,14 @@ RenderMark {
 | `markdown` | Markdown 字符串，变化后自动解析 |
 | `source` | 文件路径或 `file://` URL，变化后自动加载 |
 | `baseUrl` | 相对图片的基准目录，`source` 加载时自动推导 |
-| `tree` | 顶层 `MarkTree` 模型（`parser.parse()` 的返回值），每行带 role 与 `childModel` |
+| `tree` | 顶层 `MarkTree` 数据模型（`parser.parse()` 的返回值），每行带 role 与 `childModel` |
+| `renderModel` | 由 `tree` 投影得到的有序渲染块模型（`MarkRenderModel`），视图实际消费的模型 |
+| `transparentTypes` | 投影时可展开的透明容器类型列表（默认空，保留完整顶层块），如 `["block_quote"]` |
 | `parser` | 内置解析器：`parse()` / `parseFile()` / `toHtml()`，`parse()` 返回模型树 |
 | `style` | 样式对象（`QtObject`），主题切换即时生效 |
 | `baseFontSize` / `bgColor` | 基础字号 / 背景色 |
-| `fitContent` | 高度跟随内容，滚动交给外层 ListView |
-| `animate` | 块淡入动画，流式输出时可关 |
+| `fitContent` | `false`（默认）走动态块视图，按可见区域创建并自管滚动；`true` 走全量块视图，高度跟随内容、滚动交给外层 |
+| `animate` | 块淡入动画，动态与全量视图统一；流式输出时可关 |
 
 ### 切换主题
 
@@ -207,22 +210,42 @@ Component.onCompleted: {
 
 ## 渲染架构
 
+核心是一条“数据模型 → 渲染模型 → 视图”的单向链路：解析器只负责产出完整树，投影层只负责把树变成视图能线性消费的块列表，视图层只负责把这些块画出来。
+
 ```
-  Markdown ──▶ Mark::parse / parseFile ──▶ MarkTree（顶层模型）
-                                              │ row 的 role/childModel
-                                              ▼
-  RenderMark（Flickable）
-    └─ Repeater ─▶ MarkNodeComponent（Loader）
-         ├─ 行内 ─▶ MarkInlineText
-         ├─ 块级 ─▶ MarkColumnNodeComponent
-         └─ 表格 ─▶ MarkNodeTable
+  Markdown ──▶ Mark::parse / parseFile
+     │
+     ▼
+  MarkTree        数据模型：完整分层，行带 role/childModel
+     │
+     │ MarkRenderProjection（按 transparentTypes 展开）
+     ▼
+  MarkRenderModel 渲染模型：有序块列表，仅暴露 node role
+     │
+     ▼
+  RenderMark
+     ├─ fitContent=false ─▶ MarkBlockView（ListView）
+     │                     只建可见块、自管滚动、输出宽高
+     └─ fitContent=true  ─▶ MarkBlockRepeater（Column+Repeater）
+                           全量建块、尺寸随内容、外层滚动
+                               │
+                               │ 两种视图共用
+                               ▼
+                       MarkNodeComponent（Loader）
+                         ├─ 行内 ─▶ MarkInlineText
+                         ├─ 块级 ─▶ MarkColumnNodeComponent
+                         └─ 表格 ─▶ MarkNodeTable
 ```
 
-- **模型**：每层节点是一个 `MarkNodeModel`，行数据以 role 暴露（`type`/`content`/继承态/`childModel`）；`MarkTree` 就是顶层模型
-- **分发**：`MarkNodeComponent` 是 `Loader`，按 `node.type` 从 `nodeSources` 取文件，`setSource(url, { node, renderMark })` 在创建时注入属性
-- **递归**：块级节点进入 `MarkColumnNodeComponent` 遍历 `childModel`；行内节点由 `MarkInlineText` 拼一段富文本；表格用 `GridLayout` 扁平化排列，保证列宽对齐
+- **为什么分两层模型（核心设计）** — `MarkTree`（`MarkNodeModel`）忠实保留 Markdown 的嵌套结构，解析器直接产出，查询接口（`depth`/`flatten`/`findAll`/`findFirst`）面向语义；`MarkRenderModel` 只面向视图，把树投影成视图可线性遍历的块列表。视图组件不必理解 AST 嵌套，也不维护父子指针；未来更换视图策略时只改消费方式，数据模型不动。
+- **投影规则** — `MarkRenderProjection` 前序遍历 `MarkNodeModel`：默认（`transparentTypes` 为空）每个顶层块连同其子树作为一个渲染块；列入 `transparentTypes` 的容器（如 `block_quote`）不单独成块，递归展开其子节点。投影只读数据原型，不修改树；块行中的 `childModel` 仍归原模型所有。
+- **渲染模型** — `MarkRenderModel` 是 `QAbstractListModel`，行数据通过单一 `node` role 暴露 `markNodeRow` 值类型副本，提供 `count` 与 `at(row)`；`tree` 切换、树销毁或 `transparentTypes` 变化时整体重建。它持有数据原型的引用，不接管其子模型所有权。
+- **动态视图** — `fitContent: false` 时由 `MarkBlockView` 渲染：它是 `ListView`，只创建可见区域附近的 `MarkNodeComponent`，自管纵横滚动；`contentWidth` 取所有块的最大宽度，长代码块或 CJK 段落可横向拖动。
+- **全量视图** — `fitContent: true` 时由 `MarkBlockRepeater` 渲染：`Column` + `Repeater` 一次创建全部块，宽高随 `childrenRect`，`RenderMark` 高度绑定内容高度，滚动交给外层容器。
+- **模式切换** — 两种视图共享同一 `MarkRenderModel`、同一 `MarkNodeComponent` 分发与统一的块淡入动画；切换 `fitContent` 只切换内容加载器，不重新解析文档。
+- **分发与块内递归** — `MarkNodeComponent` 是 `Loader`，按 `node.type` 从 `nodeSources` 取文件，`setSource(url, { node, renderMark })` 在创建时注入属性；块内部的 `childModel` 继续由 `MarkColumnNodeComponent` 递归遍历，行内节点由 `MarkInlineText` 拼一段富文本，表格用 `GridLayout` 扁平化排列保证列宽对齐。
 - **初始化**：组件声明 `required property`，属性随创建注入，不做 `init()` 与判空；`node` 是 `markNodeRow` 值类型副本，不存在父链，继承态在模型构建期算好
-- **类型边界**：节点组件只依赖 `MarkRenderHost`（样式 / 链接 / 节点映射契约），`RenderMark` 继承它并负责解析与滚动。子组件若直接引用 `RenderMark`，会与其内部实例化的分发器形成 QML 文件类型环，模块加载时直接失败
+- **类型边界**：节点组件只依赖 `MarkRenderHost`（样式 / 链接 / 节点映射契约），`RenderMark` 继承它并负责解析、模式切换与滚动。子组件若直接引用 `RenderMark`，会与其内部实例化的分发器形成 QML 文件类型环，模块加载时直接失败
 - **样式**：`style` 是 `QtObject`，属性变更会通知全部绑定，切主题不重建组件
 
 ## 项目结构
@@ -237,11 +260,16 @@ MarkQml/
 │  └─ jkqtplotter/           用本机 / Android Qt 编译 JKQTMathText
 ├─ main.cpp / Main.qml       演示程序（打开文件、主题）
 ├─ AndroidFilePicker.*       Android content:// 文件选择
-├─ RenderMark/               渲染库：QML 模块、解析器、分层模型
+├─ RenderMark/               渲染库：QML 模块、解析器、模型与视图
 │  ├─ Mark.cpp               解析器，直接产出模型树
-│  ├─ MarkNodeModel.*        分层节点模型（role + childModel）
-│  ├─ MarkTree.*             顶层模型与查询接口
-│  └─ MarkRenderHost.qml     渲染宿主契约（样式 / 链接 / 节点映射）
+│  ├─ MarkNodeModel.*        分层节点数据模型（role + childModel）
+│  ├─ MarkTree.*             顶层数据模型与查询接口
+│  ├─ MarkRenderProjection.* 数据模型 → 渲染块投影（透明容器展开）
+│  ├─ MarkRenderModel.*      面向视图的有序渲染块列表模型
+│  ├─ MarkRenderHost.qml     渲染宿主契约（样式 / 链接 / 节点映射）
+│  ├─ MarkBlockView.qml      动态渲染视图（ListView，按需创建）
+│  ├─ MarkBlockRepeater.qml  全量渲染视图（Column + Repeater）
+│  └─ MarkNodeComponent.qml  节点分发器（Loader）
 ├─ tests/                    QML 回归测试与 fixtures
 └─ docs/                     设计与审阅文档
 ```
@@ -253,7 +281,7 @@ qmltestrunner -input tests/tst_render_mark.qml \
   -import build -import build/RenderMark
 ```
 
-三套用例：`tst_render_mark`（布局、表格、任务列表、代码块、HTML 转义）、`tst_render_cjk`（CJK 强调规则）、`tst_render_math`（块级公式与回退）。运行细节见 `tests/README.md`。
+五套用例：`tst_render_mark`（布局、表格、任务列表、代码块、HTML 转义、链接安全与模式切换）、`tst_render_cjk`（CJK 强调规则）、`tst_render_math`（块级公式与回退）、`tst_render_model`（块投影、透明容器展开、模型切换与销毁）、`tst_render_block_view`（动态视图懒创建、滚动、内容宽度与 CJK 横向拖动）。运行细节见 `tests/README.md`。
 
 ## 2.0 API 变化
 
@@ -265,6 +293,8 @@ qmltestrunner -input tests/tst_render_mark.qml \
 - `MarkTree.depthOf/contains/removeNode/replaceNode` 移除；`flatten/findAll` 返回 `markNodeRow` 列表，`findFirst` 返回单个值类型（找不到时 `type` 为空）
 - 节点组件属性类型化：`node` 声明为 `markNodeRow`，`renderMark` 声明为 `MarkRenderHost`；`RenderMark` 由 `MarkRenderHost` 派生
 - 新增继承态 role：`bold`、`italic`、`strikeout`、`underline`、`headingLevel`、`colorKind`、`indexInParent`、`listOrdered`、`listStart`、`blockQuoteDepth`
+- 视图模型分层：新增 C++ 投影 `MarkRenderProjection` 与 QML 派生模型 `MarkRenderModel`，`RenderMark` 暴露 `renderModel` 与 `transparentTypes`，视图消费派生块模型而非直接消费树
+- `fitContent` 扩展为渲染模式开关：`false` 使用动态块视图 `MarkBlockView`（惰性创建、自管滚动），`true` 使用全量块视图 `MarkBlockRepeater`（全量创建、高度随内容）
 
 ## 许可证
 

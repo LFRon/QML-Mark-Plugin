@@ -2,14 +2,15 @@
 
 [简体中文](./README.md)
 
-A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a layered node model, and QML components render rows by role — no WebEngine involved. The repository ships a reusable `RenderMark` library (`find_package(RenderMark)`) plus a demo application.
+A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a layered node data model, which is then projected into an ordered list of render blocks that QML components render by role; both dynamic and full rendering modes are supported, with no WebEngine involved. The repository ships a reusable `RenderMark` library (`find_package(RenderMark)`) plus a demo application.
 
 ![Screenshot](./readme_res/run.png)
 
 ## Features
 
 - **Pure QML rendering** — no embedded browser, low memory and startup cost
-- **Layered data model** — every node level is a `QAbstractListModel`, rows expose roles, and components render them by role while staying replaceable
+- **Data model → render model** — `MarkTree` keeps the complete layered structure; `MarkRenderModel` projects it into an ordered block list that views can traverse linearly, decoupling views from the AST shape
+- **Dual render views** — dynamic rendering (`MarkBlockView`) lazily creates visible blocks and owns scrolling; full rendering (`MarkBlockRepeater`) creates every block and sizes to content; both share one render model and node dispatch
 - **GFM extensions** — tables, strikethrough, task lists, autolinks
 - **Block math (optional)** — `$$...$$` and `\[...\]` typeset natively by JKQTMathText, with a plain-text fallback; inline `$...$` stays literal text
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
@@ -173,12 +174,14 @@ RenderMark {
 | `markdown` | Markdown string, re-parsed on change |
 | `source` | file path or `file://` URL, loaded on change |
 | `baseUrl` | base directory for relative images, derived from `source` |
-| `tree` | top-level `MarkTree` model (from `parser.parse()`); each row carries roles and `childModel` |
+| `tree` | top-level `MarkTree` data model (from `parser.parse()`); each row carries roles and `childModel` |
+| `renderModel` | ordered render-block model (`MarkRenderModel`) projected from `tree`; the model views actually consume |
+| `transparentTypes` | container types expanded during projection (empty by default, keeping whole top-level blocks), e.g. `["block_quote"]` |
 | `parser` | built-in parser: `parse()` / `parseFile()` / `toHtml()`; `parse()` returns the model tree |
 | `style` | style object (`QtObject`), theme changes apply live |
 | `baseFontSize` / `bgColor` | base font size / background color |
-| `fitContent` | size to content and let an outer ListView scroll |
-| `animate` | per-block fade-in, turn off for token streaming |
+| `fitContent` | `false` (default) uses the dynamic block view with lazy creation and owned scrolling; `true` uses the full block view sized to content, handing scrolling to the outer container |
+| `animate` | per-block fade-in shared by both views; turn off for token streaming |
 
 ### Themes
 
@@ -207,22 +210,42 @@ Replaceable keys are cmark type strings: `document`, `paragraph`, `heading`, `te
 
 ## Rendering Architecture
 
+The core is a one-way chain: **data model → render model → view**. The parser only builds the complete tree, projection only turns that tree into a block list views can consume linearly, and views only draw those blocks.
+
 ```
-  Markdown ──▶ Mark::parse / parseFile ──▶ MarkTree (top-level model)
-                                              │ row roles + childModel
-                                              ▼
-  RenderMark (Flickable)
-    └─ Repeater ─▶ MarkNodeComponent (Loader)
-         ├─ inline ─▶ MarkInlineText
-         ├─ block  ─▶ MarkColumnNodeComponent
-         └─ table  ─▶ MarkNodeTable
+  Markdown ──▶ Mark::parse / parseFile
+     │
+     ▼
+  MarkTree        data model: full tree, rows carry roles + childModel
+     │
+     │ MarkRenderProjection (expand transparentTypes)
+     ▼
+  MarkRenderModel render model: ordered blocks, single node role
+     │
+     ▼
+  RenderMark
+     ├─ fitContent=false ─▶ MarkBlockView (ListView)
+     │                      lazy blocks, owns scrolling, outputs size
+     └─ fitContent=true  ─▶ MarkBlockRepeater (Column+Repeater)
+                            all blocks, content-sized, outer scrolling
+                               │
+                               │ shared by both views
+                               ▼
+                       MarkNodeComponent (Loader)
+                         ├─ inline ─▶ MarkInlineText
+                         ├─ block  ─▶ MarkColumnNodeComponent
+                         └─ table  ─▶ MarkNodeTable
 ```
 
-- **Model**: each level is a `MarkNodeModel`; rows expose roles (`type`/`content`/inherited style/`childModel`), and `MarkTree` is the top-level model
-- **Dispatch**: `MarkNodeComponent` is a `Loader`; it looks up `node.type` in `nodeSources` and calls `setSource(url, { node, renderMark })`, injecting properties at creation
-- **Recursion**: block nodes iterate `childModel` through `MarkColumnNodeComponent`; inline nodes are merged into one rich-text run by `MarkInlineText`; tables are flattened into a `GridLayout` so columns stay aligned
+- **Why two model layers (the core design)** — `MarkTree` (`MarkNodeModel`) faithfully keeps the nested Markdown structure, is produced directly by the parser, and exposes semantic queries (`depth`/`flatten`/`findAll`/`findFirst`). `MarkRenderModel` is view-facing only and projects the tree into a block list a view can walk linearly. View components do not need to understand AST nesting or maintain parent pointers; changing view strategy later only changes how the model is consumed, not the data model.
+- **Projection rules** — `MarkRenderProjection` walks `MarkNodeModel` in pre-order: by default (`transparentTypes` empty) each top-level block plus its subtree becomes one render block; containers listed in `transparentTypes` (e.g. `block_quote`) do not become blocks themselves and their children are expanded recursively. Projection only reads the data model and never mutates the tree; `childModel` in each block row still belongs to the original model.
+- **Render model** — `MarkRenderModel` is a `QAbstractListModel`; rows expose a single `node` role carrying a `markNodeRow` value-type copy, with `count` and `at(row)`. It rebuilds when `tree` is replaced or destroyed or `transparentTypes` changes. It references the data model without taking ownership of its child models.
+- **Dynamic view** — with `fitContent: false`, `MarkBlockView` renders: a `ListView` that creates `MarkNodeComponent` only near the visible area and owns both scroll axes; `contentWidth` is the maximum block width so long code blocks or CJK paragraphs can pan horizontally.
+- **Full view** — with `fitContent: true`, `MarkBlockRepeater` renders: a `Column` + `Repeater` creates every block at once, sizes to `childrenRect`, and `RenderMark` binds its height to the content height while the outer container scrolls.
+- **Mode switching** — both views share the same `MarkRenderModel`, the same `MarkNodeComponent` dispatch and one fade-in animation; toggling `fitContent` only swaps the content loader, without reparsing.
+- **Dispatch and in-block recursion** — `MarkNodeComponent` is a `Loader`; it looks up `node.type` in `nodeSources` and calls `setSource(url, { node, renderMark })`, injecting properties at creation. Inside a block, `childModel` keeps recursing through `MarkColumnNodeComponent`; inline nodes are merged into one rich-text run by `MarkInlineText`; tables are flattened into a `GridLayout` so columns stay aligned.
 - **Initialization**: components declare `required property`, so properties arrive at creation — no `init()` and no null guards; `node` is a `markNodeRow` value-type copy with no parent chain, and inherited state is computed when the model is built
-- **Type boundary**: node components depend only on `MarkRenderHost` (the style / link / node-source contract); `RenderMark` derives from it and owns parsing and scrolling. Referencing `RenderMark` from a node component would create a QML file-type cycle with the dispatcher it instantiates, and the module would fail to load
+- **Type boundary**: node components depend only on `MarkRenderHost` (the style / link / node-source contract); `RenderMark` derives from it and owns parsing, mode switching and scrolling. Referencing `RenderMark` from a node component would create a QML file-type cycle with the dispatcher it instantiates, and the module would fail to load
 - **Styling**: `style` is a `QtObject`, so property changes notify every binding and theme switches avoid rebuilding components
 
 ## Project Structure
@@ -237,11 +260,16 @@ MarkQml/
 │  └─ jkqtplotter/           JKQTMathText via local / Android Qt
 ├─ main.cpp / Main.qml       demo app (open file, themes)
 ├─ AndroidFilePicker.*       Android content:// file picking
-├─ RenderMark/               QML module + parser + model + export
+├─ RenderMark/               QML module + parser + models + views
 │  ├─ Mark.cpp               parser, produces the model tree
-│  ├─ MarkNodeModel.*        layered node model (roles + childModel)
-│  ├─ MarkTree.*             top-level model and queries
-│  └─ MarkRenderHost.qml     render-host contract (style / links / node map)
+│  ├─ MarkNodeModel.*        layered node data model (roles + childModel)
+│  ├─ MarkTree.*             top-level data model and queries
+│  ├─ MarkRenderProjection.* data model → block projection (transparent types)
+│  ├─ MarkRenderModel.*      view-facing ordered render-block list model
+│  ├─ MarkRenderHost.qml     render-host contract (style / links / node map)
+│  ├─ MarkBlockView.qml      dynamic render view (ListView, lazy blocks)
+│  ├─ MarkBlockRepeater.qml  full render view (Column + Repeater)
+│  └─ MarkNodeComponent.qml  node dispatcher (Loader)
 ├─ tests/                    QML regression tests and fixtures
 └─ docs/                     design and review documents
 ```
@@ -253,7 +281,7 @@ qmltestrunner -input tests/tst_render_mark.qml \
   -import build -import build/RenderMark
 ```
 
-Three suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML escaping), `tst_render_cjk` (CJK emphasis rules), `tst_render_math` (block formulas and fallback). See `tests/README.md` for details.
+Five suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML escaping, link safety and mode switching), `tst_render_cjk` (CJK emphasis rules), `tst_render_math` (block formulas and fallback), `tst_render_model` (block projection, transparent containers, model switching and destruction), and `tst_render_block_view` (dynamic view lazy creation, scrolling, content width and CJK panning). See `tests/README.md` for details.
 
 ## 2.0 API Changes
 
@@ -265,6 +293,8 @@ Three suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML e
 - `MarkTree.depthOf/contains/removeNode/replaceNode` are removed; `flatten/findAll` return `markNodeRow` lists and `findFirst` returns a single value type (empty `type` when not found)
 - Node component properties are typed: `node` as `markNodeRow`, `renderMark` as `MarkRenderHost`; `RenderMark` derives from `MarkRenderHost`
 - New inherited-state roles: `bold`, `italic`, `strikeout`, `underline`, `headingLevel`, `colorKind`, `indexInParent`, `listOrdered`, `listStart`, `blockQuoteDepth`
+- Layered view model: the C++ projection `MarkRenderProjection` and QML derived model `MarkRenderModel` are added; `RenderMark` exposes `renderModel` and `transparentTypes`, and views consume derived blocks instead of the tree directly
+- `fitContent` becomes a render-mode switch: `false` uses the dynamic block view `MarkBlockView` (lazy creation, owned scrolling), `true` uses the full block view `MarkBlockRepeater` (all blocks, content-sized)
 
 ## License
 

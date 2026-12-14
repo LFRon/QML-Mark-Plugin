@@ -4,12 +4,18 @@ These are QML TestCase files for the native renderer. They cover the cases
 that matter for a chat surface rather than the HTML output of a browser:
 
 - `tst_render_mark.qml` — inline layout, tables, task lists, code blocks,
-  source loading, raw HTML escaping, and dangerous JavaScript links;
+  source loading, raw HTML escaping, dangerous JavaScript links, and
+  dynamic/full render mode switching;
 - `tst_render_cjk.qml` — CJK strong/emphasis and non-regression cases for the
   CJK-friendly cmark-gfm fork;
 - `tst_render_math.qml` — `$$...$$` and `\[...\]` block formulas, LaTeX
   escape preservation, and code/link protection. With JKQTMathText disabled
-  the same suite verifies the text fallback.
+  the same suite verifies the text fallback;
+- `tst_render_model.qml` — render-block projection from the data model,
+  transparent container expansion, source-tree preservation, and model
+  switching / tree destruction;
+- `tst_render_block_view.qml` — dynamic block view lazy delegate creation,
+  scrolling, content-width tracking, model reset, and CJK horizontal panning.
 
 ## Run
 
