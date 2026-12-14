@@ -15,11 +15,13 @@ ListView {
     property int _generation: 0
 
     contentWidth: Math.max(root.width, root._maxContentWidth)
+    rightMargin: verticalScrollBar.visible ? verticalScrollBar.width : 0
+    bottomMargin: horizontalScrollBar.visible ? horizontalScrollBar.height : 0
     spacing: 8
     clip: true
 
-    ScrollBar.vertical: ScrollBar {}
-    ScrollBar.horizontal: ScrollBar {}
+    ScrollBar.vertical: ScrollBar { id: verticalScrollBar }
+    ScrollBar.horizontal: ScrollBar { id: horizontalScrollBar }
 
     onModelChanged: {
         _resetContentWidth()

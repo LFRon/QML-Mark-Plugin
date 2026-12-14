@@ -64,6 +64,7 @@ Item {
             tryVerify(function() { return view.contentItem.children.length > 0 })
             verify(view.contentItem.children.length < 100)
             verify(view.contentHeight > view.height)
+            tryVerify(function() { return view.rightMargin > 0 })
             view.destroy()
         }
 
@@ -92,6 +93,7 @@ Item {
 
             tryVerify(function() { return view.maxContentWidth > view.width })
             compare(view.contentWidth, view.maxContentWidth)
+            tryVerify(function() { return view.bottomMargin > 0 })
             view.destroy()
         }
 
