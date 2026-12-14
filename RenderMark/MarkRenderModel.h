@@ -23,6 +23,8 @@ class RENDERMARK_EXPORT MarkRenderModel : public QAbstractListModel
     QML_ELEMENT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(MarkTree *tree READ tree WRITE setTree NOTIFY treeChanged)
+    Q_PROPERTY(QStringList transparentTypes READ transparentTypes WRITE setTransparentTypes
+               NOTIFY transparentTypesChanged)
 
 public:
     enum Role : int {
@@ -47,13 +49,18 @@ public:
     MarkTree *tree() const;
     void setTree(MarkTree *tree);
 
+    QStringList transparentTypes() const;
+    void setTransparentTypes(const QStringList &types);
+
 signals:
     void countChanged();
     void treeChanged();
+    void transparentTypesChanged();
 
 private:
     void rebuild();
 
     QVector<MarkNodeRow> _rows;
     QPointer<MarkTree> _tree;
+    QStringList _transparentTypes;
 };

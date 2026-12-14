@@ -75,12 +75,31 @@ void MarkRenderModel::setTree(MarkTree *tree)
     emit treeChanged();
 }
 
+QStringList MarkRenderModel::transparentTypes() const
+{
+    return _transparentTypes;
+}
+
+void MarkRenderModel::setTransparentTypes(const QStringList &types)
+{
+    if (_transparentTypes == types)
+        return;
+
+    _transparentTypes = types;
+    rebuild();
+    emit transparentTypesChanged();
+}
+
 void MarkRenderModel::rebuild()
 {
+    QSet<QString> transparentTypes;
+    for (const QString &type : _transparentTypes)
+        transparentTypes.insert(type);
+
     beginResetModel();
     _rows.clear();
     if (_tree)
-        _rows = MarkRenderProjection::project(*_tree, QSet<QString>());
+        _rows = MarkRenderProjection::project(*_tree, transparentTypes);
     endResetModel();
     emit countChanged();
 }
