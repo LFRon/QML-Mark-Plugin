@@ -8,9 +8,9 @@ import QtQuick
 Column {
     id: root
 
-    required property var node
+    required property markNodeRow node
     readonly property var astStyle: renderMark.style
-    required property var renderMark
+    required property MarkRenderHost renderMark
 
     Repeater {
         model: root.node.childModel

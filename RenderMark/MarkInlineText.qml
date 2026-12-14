@@ -17,8 +17,8 @@ import QtQuick
 TextEdit {
     id: root
 
-    required property var node
-    required property var renderMark
+    required property markNodeRow node
+    required property MarkRenderHost renderMark
 
     /** 0 = paragraph/table cell; 1..6 = heading level. */
     property int headingLevel: 0

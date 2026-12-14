@@ -9,10 +9,10 @@ import QtQuick
 Loader {
     id: root
 
-    /** @brief 模型行快照（role 组装出的只读对象） */
-    required property var node
+    /** @brief 模型行的值类型副本（由 role 注入） */
+    required property markNodeRow node
 
-    required property var renderMark
+    required property MarkRenderHost renderMark
 
     /** 按当前 node.type 取渲染文件，并在创建时注入属性 */
     function _load() {
