@@ -10,9 +10,9 @@ import QtQuick
 Row {
     id: root
 
-    required property var node
+    required property markNodeRow node
     readonly property var astStyle: renderMark.style
-    required property var renderMark
+    required property MarkRenderHost renderMark
 
     spacing: 4
 

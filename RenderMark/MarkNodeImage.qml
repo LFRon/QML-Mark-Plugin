@@ -13,8 +13,8 @@ import QtQuick
 Item {
     id: root
 
-    required property var node
-    required property var renderMark
+    required property markNodeRow node
+    required property MarkRenderHost renderMark
 
     readonly property var astStyle: renderMark.style
 
@@ -68,7 +68,7 @@ Item {
         }
 
         onStatusChanged: {
-            if (status === Image.Error && root.node)
+            if (status === Image.Error)
                 console.log("Failed to load image:", root.node.url)
         }
     }

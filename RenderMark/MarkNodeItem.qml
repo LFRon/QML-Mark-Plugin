@@ -13,9 +13,9 @@ import QtQuick
 Row {
     id: root
 
-    required property var node
+    required property markNodeRow node
     readonly property var astStyle: renderMark.style
-    required property var renderMark
+    required property MarkRenderHost renderMark
 
     readonly property bool isTasklist: node.isTasklist
     readonly property bool isChecked: node.tasklistChecked

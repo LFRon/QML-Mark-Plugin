@@ -13,8 +13,8 @@ import QtQuick.Layouts
 Rectangle {
     id: root
 
-    required property var node
-    required property var renderMark
+    required property markNodeRow node
+    required property MarkRenderHost renderMark
     property bool isHeaderRow: false
     property int alignment: 0
 

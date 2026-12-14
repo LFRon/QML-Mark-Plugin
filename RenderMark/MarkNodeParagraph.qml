@@ -12,8 +12,8 @@ import QtQuick
 Item {
     id: root
 
-    required property var node
-    required property var renderMark
+    required property markNodeRow node
+    required property MarkRenderHost renderMark
 
     readonly property var astStyle: renderMark.style
     readonly property string soleMathFormula: root.node.soleMathFormula
