@@ -15,6 +15,16 @@ TestCase {
         }
     }
 
+    Component {
+        id: dynamicComponent
+        RenderMark {
+            width: 160
+            height: 120
+            fitContent: false
+            animate: false
+        }
+    }
+
     function create(markdown) {
         var item = renderComponent.createObject(this)
         item.markdown = markdown
@@ -210,6 +220,49 @@ TestCase {
         var out = []
         collectText(item, out)
         verify(out.join("").indexOf("javascript:") < 0)
+        item.destroy()
+    }
+
+    function test_dynamic_long_document_content_height() {
+        let item = dynamicComponent.createObject(this)
+        let paragraphs = []
+        for (let i = 0; i < 100; ++i)
+            paragraphs.push("paragraph " + i)
+
+        item.markdown = paragraphs.join("\n\n")
+
+        tryCompare(item.renderModel, "count", 100)
+        compare(item.height, 120)
+        tryVerify(function() { return item.contentHeight > item.height })
+        compare(item.interactive, false)
+        item.destroy()
+    }
+
+    function test_dynamic_long_code_content_width() {
+        let item = dynamicComponent.createObject(this)
+        item.markdown = "```cpp\n" + "x".repeat(100) + "\n```"
+
+        tryVerify(function() { return item.contentWidth > item.width })
+        item.destroy()
+    }
+
+    function test_fit_content_switch_and_clear() {
+        let item = dynamicComponent.createObject(this)
+        let paragraphs = []
+        for (let i = 0; i < 20; ++i)
+            paragraphs.push("paragraph " + i)
+        item.markdown = paragraphs.join("\n\n")
+        tryVerify(function() { return item.contentHeight > item.height })
+
+        item.fitContent = true
+
+        tryVerify(function() {
+            return item.height === item.contentHeight && item.contentHeight > 120
+        })
+
+        item.markdown = ""
+        tryCompare(item, "contentHeight", 0)
+        compare(item.tree, null)
         item.destroy()
     }
 }

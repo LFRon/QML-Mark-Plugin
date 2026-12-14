@@ -53,6 +53,7 @@ MarkRenderHost {
     property int parseDelay: 0
     property bool _parsePending: false
     property bool _loadingSource: false
+    property real _viewportHeight: 0
 
     /** @brief 内置 Markdown 解析器，可直接调用 parse / parseFile / toHtml */
     property alias parser: _mark
@@ -64,7 +65,6 @@ MarkRenderHost {
     property alias transparentTypes: _renderModel.transparentTypes
 
     implicitHeight: fitContent ? contentHeight : 0
-    height: fitContent ? contentHeight : implicitHeight
     interactive: false
 
     // 内置 Mark 解析器
@@ -132,6 +132,20 @@ MarkRenderHost {
             _parsePending = false
             tree = _mark.parseFile(source)
         }
+    }
+
+    onFitContentChanged: {
+        if (fitContent) {
+            _viewportHeight = height
+            height = contentHeight
+        } else {
+            height = _viewportHeight
+        }
+    }
+
+    onContentHeightChanged: {
+        if (fitContent)
+            height = contentHeight
     }
 
     // Flickable 内容区域
