@@ -30,7 +30,6 @@ Row {
     }
 
     spacing: root.astStyle ? root.astStyle.itemStyle.bulletRightMargin : 8
-    width: parent ? parent.width : implicitWidth
 
     // Marker: checkbox for task items, bullet/number otherwise.
     Item {
@@ -82,7 +81,6 @@ Row {
     // Right-hand content: paragraphs, nested lists, etc.
     MarkColumnNodeComponent {
         id: contentColumn
-        width: Math.max(0, root.width - marker.width - root.spacing)
         node: root.node
         renderMark: root.renderMark
     }

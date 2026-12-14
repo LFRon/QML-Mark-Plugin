@@ -18,13 +18,10 @@ Column {
         renderMark = rm;
     }
 
-    width: parent ? parent.width : implicitWidth
-
     Repeater {
         model: root.node ? root.node.childModel : null
 
         MarkNodeComponent {
-            width: root.width
             renderMark: root.renderMark
         }
     }

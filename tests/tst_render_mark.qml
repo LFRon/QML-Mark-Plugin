@@ -86,12 +86,11 @@ TestCase {
         item.destroy()
     }
 
-    function test_long_paragraph_wraps() {
-        var item = create("这是一个很长的中文段落，用来验证自动换行是否正常工作。"
-                          + "这是一个很长的中文段落，用来验证自动换行是否正常工作。"
-                          + "这是一个很长的中文段落，用来验证自动换行是否正常工作。")
-        compare(item.contentWidth, 240)
-        verify(item.contentHeight > 30)
+    function test_long_paragraph_expands() {
+        var item = create("这是一个很长的中文段落，用来验证宽度是否随内容增长，而不是被父宽截断。"
+                          + "这是第二段很长的内容。")
+        verify(item.contentWidth > item.width)
+        verify(item.contentHeight < 60)
         item.destroy()
     }
 
@@ -134,21 +133,15 @@ TestCase {
         item.destroy()
     }
 
-    function test_code_block_width() {
-        var item = create("```cpp\nint main() { return 0; }\n```")
-        compare(item.contentWidth, 240)
-        verify(item.contentHeight > 20)
-        item.destroy()
-    }
+    function test_code_block_content_width() {
+        var shortBlock = create("```cpp\nshort\n```")
+        var shortWidth = shortBlock.contentWidth
+        shortBlock.destroy()
 
-    function test_code_wrap_toggle() {
-        var item = create("```cpp\n"
-                          + "int main() { return 0; } // a long line that should not need wrapping\n"
-                          + "```")
-        item.codeWrap = false
-        wait(30)
-        compare(item.contentWidth, 240)
-        item.destroy()
+        var longBlock = create("```cpp\n" + "x".repeat(60) + "\n```")
+        verify(longBlock.contentWidth > shortWidth)
+        verify(longBlock.contentHeight > 20)
+        longBlock.destroy()
     }
 
     function test_raw_html_escaped() {

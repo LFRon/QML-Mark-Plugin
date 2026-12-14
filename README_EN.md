@@ -178,7 +178,6 @@ RenderMark {
 | `style` | style object (`QtObject`), theme changes apply live |
 | `baseFontSize` / `bgColor` | base font size / background color |
 | `fitContent` | size to content and let an outer ListView scroll |
-| `codeWrap` | wrap lines inside fenced code blocks |
 | `animate` | per-block fade-in, turn off for token streaming |
 | `parseDelay` | minimum interval between re-parses while streaming (ms) |
 

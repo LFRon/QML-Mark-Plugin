@@ -178,7 +178,6 @@ RenderMark {
 | `style` | 样式对象（`QtObject`），主题切换即时生效 |
 | `baseFontSize` / `bgColor` | 基础字号 / 背景色 |
 | `fitContent` | 高度跟随内容，滚动交给外层 ListView |
-| `codeWrap` | 代码块是否自动换行 |
 | `animate` | 块淡入动画，流式输出时可关 |
 | `parseDelay` | 流式更新时的最小解析间隔（毫秒） |
 

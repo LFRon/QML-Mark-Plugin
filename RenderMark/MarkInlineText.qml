@@ -170,7 +170,7 @@ TextEdit {
     cursorVisible: false
     activeFocusOnPress: false
     textFormat: TextEdit.RichText
-    wrapMode: TextEdit.Wrap
+    wrapMode: TextEdit.NoWrap
     textMargin: 0
     padding: 0
     leftPadding: 0
@@ -178,7 +178,7 @@ TextEdit {
     topPadding: 0
     bottomPadding: 0
 
-    width: parent ? parent.width : implicitWidth
+    width: implicitWidth
     height: contentHeight
 
     color: astStyle

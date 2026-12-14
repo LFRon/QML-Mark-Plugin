@@ -6,9 +6,8 @@ import QtQuick.Layouts
 /**
  * @brief Fenced code block renderer.
  *
- * The block is width-constrained so it cannot push the chat column sideways.
- * Code wraps by default; callers can set wrapCode to false to get a horizontal
- * scroller. The copy action selects the whole code body before copying, so it
+ * The block is sized by its content, so long lines widen it instead of
+ * wrapping. The copy action selects the whole code body before copying, so it
  * does not depend on a previous manual selection.
  */
 Rectangle {
@@ -16,7 +15,6 @@ Rectangle {
 
     property var node: null
     property var renderMark: null
-    property bool wrapCode: renderMark ? renderMark.codeWrap : true
 
     readonly property var astStyle: renderMark ? renderMark.style : null
     readonly property string code: root.node ? root.node.content : ""
@@ -33,7 +31,7 @@ Rectangle {
         codeEdit.deselect()
     }
 
-    width: parent ? parent.width : implicitWidth
+    width: contentColumn.implicitWidth + (root.astStyle ? root.astStyle.codeBlockStyle.padding * 2 : 24)
     implicitHeight: contentColumn.implicitHeight + (root.astStyle ? root.astStyle.codeBlockStyle.padding * 2 : 24)
     height: implicitHeight
     color: root.astStyle ? root.astStyle.codeBlockStyle.background : "#f8fafc"
@@ -43,11 +41,9 @@ Rectangle {
         id: contentColumn
         x: root.astStyle ? root.astStyle.codeBlockStyle.padding : 12
         y: root.astStyle ? root.astStyle.codeBlockStyle.padding : 12
-        width: Math.max(0, root.width - x * 2)
         spacing: 6
 
         RowLayout {
-            width: parent.width
             spacing: 8
 
             Rectangle {
@@ -65,10 +61,6 @@ Rectangle {
                     font.pixelSize: root.astStyle ? root.astStyle.codeBlockStyle.fontSize * 0.8 : 11
                     font.family: "monospace"
                 }
-            }
-
-            Item {
-                Layout.fillWidth: true
             }
 
             Rectangle {
@@ -101,31 +93,25 @@ Rectangle {
             }
         }
 
-        TextMetrics {
-            id: codeMetrics
-            font: codeEdit.font
-            text: root.wrapCode ? "" : root.code
-        }
-
         Flickable {
             id: codeFlick
-            width: parent.width
-            height: codeEdit.contentHeight
-            contentWidth: root.wrapCode ? width : Math.max(width, codeMetrics.advanceWidth + 2)
-            contentHeight: height
+            width: codeEdit.width
+            height: codeEdit.height
+            contentWidth: codeEdit.width
+            contentHeight: codeEdit.height
             clip: true
             flickableDirection: Flickable.HorizontalFlick
 
             TextEdit {
                 id: codeEdit
-                width: root.wrapCode ? codeFlick.width : Math.max(codeFlick.width, codeMetrics.advanceWidth + 2)
+                width: contentWidth
                 text: root.code
                 height: contentHeight
                 readOnly: true
                 selectByMouse: true
                 persistentSelection: true
                 textFormat: TextEdit.PlainText
-                wrapMode: root.wrapCode ? TextEdit.WrapAnywhere : TextEdit.NoWrap
+                wrapMode: TextEdit.NoWrap
                 textMargin: 0
                 padding: 0
                 leftPadding: 0

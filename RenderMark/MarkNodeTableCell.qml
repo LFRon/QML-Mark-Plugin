@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 
 /**
  * @brief Table cell renderer.
@@ -25,9 +24,6 @@ Rectangle {
         renderMark = rm
     }
 
-    Layout.fillWidth: true
-    Layout.fillHeight: true
-
     implicitWidth: Math.max(0, cellText.implicitWidth)
         + (root.astStyle ? root.astStyle.tableStyle.cellPadding * 2 : 16)
     implicitHeight: cellText.height
@@ -43,7 +39,6 @@ Rectangle {
         id: cellText
         x: root.astStyle ? root.astStyle.tableStyle.cellPadding : 8
         y: root.astStyle ? root.astStyle.tableStyle.cellPadding : 8
-        width: Math.max(0, root.width - x * 2)
         node: root.node
         renderMark: root.renderMark
         isTableCell: true

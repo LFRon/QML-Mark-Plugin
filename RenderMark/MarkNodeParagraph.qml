@@ -24,7 +24,9 @@ Item {
         renderMark = rm
     }
 
-    width: parent ? parent.width : implicitWidth
+    width: root.soleMathFormula !== ""
+        ? mathLoader.width
+        : (root.soleImageUrl !== "" ? imageLoader.width : inlineItem.width)
     implicitHeight: root.soleMathFormula !== ""
         ? mathLoader.height
         : (root.soleImageUrl !== "" ? imageLoader.height : inlineItem.height)
@@ -33,7 +35,6 @@ Item {
     MarkInlineText {
         id: inlineItem
         visible: root.soleMathFormula === "" && root.soleImageUrl === ""
-        width: root.width
         node: root.node
         renderMark: root.renderMark
     }
@@ -41,7 +42,6 @@ Item {
     Loader {
         id: mathLoader
         active: root.soleMathFormula !== ""
-        width: root.width
         sourceComponent: Component {
             MarkNodeMathBlock {}
         }
@@ -55,7 +55,6 @@ Item {
     Loader {
         id: imageLoader
         active: root.soleImageUrl !== ""
-        width: root.width
         sourceComponent: Component {
             MarkNodeImage {}
         }

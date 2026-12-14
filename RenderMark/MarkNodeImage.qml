@@ -22,33 +22,19 @@ Item {
         if (!root.astStyle)
             return 600
         var configured = root.astStyle.imageStyle.maxWidth
-        if (configured > 0)
-            return configured
-        if (root.parent && root.parent.width > 0)
-            return root.parent.width
-        return 600
-    }
-
-    readonly property real maxImageHeight: {
-        if (!root.astStyle)
-            return -1
-        return root.astStyle.imageStyle.maxHeight
+        return configured > 0 ? configured : 600
     }
 
     readonly property real pictureWidth: {
         if (image.status === Image.Ready && image.implicitWidth > 0)
-            return Math.min(image.implicitWidth, maxImageWidth)
-        return Math.min(400, maxImageWidth)
+            return image.implicitWidth
+        return 400
     }
 
     readonly property real pictureHeight: {
-        if (image.status === Image.Ready && image.implicitWidth > 0) {
-            var height = pictureWidth * image.implicitHeight / image.implicitWidth
-            if (maxImageHeight > 0)
-                height = Math.min(height, maxImageHeight)
-            return height
-        }
-        return Math.min(200, maxImageHeight > 0 ? maxImageHeight : 200)
+        if (image.status === Image.Ready && image.implicitWidth > 0)
+            return image.implicitHeight
+        return 200
     }
 
     function init(nodeData, rm) {

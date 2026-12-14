@@ -35,9 +35,6 @@ Flickable {
      */
     property bool fitContent: false
 
-    /** @brief Wrap long lines inside fenced code blocks (default true). */
-    property bool codeWrap: true
-
     /**
      * @brief Fade blocks in as they are created.
      *
@@ -654,12 +651,12 @@ Flickable {
         id: contentRectangle
 
         color: root.bgColor
-        width: root.width
+        width: contentColumn.width
         height: contentColumn.height
 
         Column {
             id: contentColumn
-            width: root.width
+            width: childrenRect.width
             height: childrenRect.height
             spacing: 8
 
@@ -670,7 +667,6 @@ Flickable {
                     id: markDelegate
                     required property int index
 
-                    width: root.width
                     renderMark: root
 
                     opacity: root.animate ? 0 : 1

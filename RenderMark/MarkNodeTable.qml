@@ -41,7 +41,6 @@ GridLayout {
     columns: root.node ? root.node.columns : 1
     rowSpacing: 0
     columnSpacing: 0
-    width: parent ? parent.width : implicitWidth
 
     Repeater {
         model: root.cellModel

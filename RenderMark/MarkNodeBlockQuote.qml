@@ -29,8 +29,9 @@ Rectangle {
         when: root.astStyle !== null
     }
 
-    width: parent ? parent.width : implicitWidth
-    height: contentColumn.height
+    width: leftBar.width + contentColumn.implicitWidth
+        + (root.astStyle ? root.astStyle.blockQuoteStyle.leftPadding : 12)
+    height: contentColumn.implicitHeight
 
     // 左侧竖线
     Rectangle {
@@ -53,7 +54,6 @@ Rectangle {
         anchors.left: leftBar.right
         anchors.top: parent.top
         anchors.leftMargin: root.astStyle ? root.astStyle.blockQuoteStyle.leftPadding : 12
-        width: Math.max(0, root.width - leftBar.width - (root.astStyle ? root.astStyle.blockQuoteStyle.leftPadding : 12))
         node: root.node
         renderMark: root.renderMark
     }

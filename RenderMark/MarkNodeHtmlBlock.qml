@@ -25,8 +25,8 @@ Text {
     }
 
     textFormat: Text.PlainText
-    wrapMode: Text.Wrap
-    width: parent ? parent.width : implicitWidth
+    wrapMode: Text.NoWrap
+    width: implicitWidth
 
     Binding on color {
         value: root.astStyle.htmlBlockStyle.color

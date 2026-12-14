@@ -23,18 +23,17 @@ Item {
         renderMark = rm
     }
 
-    width: parent ? parent.width : implicitWidth
+    width: mathItem.width
     implicitHeight: mathItem.height
     height: implicitHeight
 
     MathTextItem {
         id: mathItem
-        anchors.horizontalCenter: parent.horizontalCenter
         latex: root.formula
         fontSize: root.astStyle ? Math.round(root.astStyle.baseFontSize * 1.25) : 20
         color: root.astStyle ? root.astStyle.textColor : "#1a1a2e"
         padding: 4
-        width: Math.min(implicitWidth, parent.width)
-        height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : implicitHeight
+        width: implicitWidth
+        height: implicitHeight
     }
 }
