@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import RenderMark
 
 /**
  * @brief 删除线（strikethrough）渲染组件

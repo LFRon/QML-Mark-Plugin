@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import RenderMark
 
 /**
  * @brief 链接（link）渲染组件

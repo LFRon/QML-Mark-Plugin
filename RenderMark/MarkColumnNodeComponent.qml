@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import RenderMark
 
 /**
  * @brief 垂直容器，用于块级节点（document、list、item content 等）

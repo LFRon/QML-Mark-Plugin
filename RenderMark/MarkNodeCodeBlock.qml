@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import RenderMark
 
 /**
  * @brief Fenced code block renderer.

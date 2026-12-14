@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import RenderMark
 
 /**
  * @brief 行内代码（code）渲染组件

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import RenderMark
 
 /**
  * @brief 主题分隔线（thematic_break）渲染组件

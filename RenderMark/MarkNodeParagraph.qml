@@ -1,4 +1,5 @@
 import QtQuick
+import RenderMark
 
 /**
  * @brief Paragraph renderer.

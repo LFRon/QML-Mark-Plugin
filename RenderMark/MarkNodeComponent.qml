@@ -1,4 +1,5 @@
 import QtQuick
+import RenderMark
 
 /**
  * @brief AST 节点分发器
