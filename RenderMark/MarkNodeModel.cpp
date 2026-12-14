@@ -80,7 +80,7 @@ QVariant MarkNodeModel::data(const QModelIndex &index, int role) const
     case ChildModelRole:
         return QVariant::fromValue(static_cast<QObject *>(row.childModel));
     case NodeRole:
-        return at(index.row());
+        return QVariant::fromValue(row);
     }
     return QVariant();
 }
@@ -127,19 +127,11 @@ int MarkNodeModel::count() const
     return _rows.size();
 }
 
-QVariantMap MarkNodeModel::at(int row) const
+MarkNodeRow MarkNodeModel::at(int row) const
 {
-    QVariantMap map;
     if (row < 0 || row >= _rows.size())
-        return map;
-
-    const auto names = roleNames();
-    for (auto it = names.cbegin(); it != names.cend(); ++it) {
-        if (it.key() == NodeRole)
-            continue;
-        map.insert(QString::fromUtf8(it.value()), data(index(row, 0), it.key()));
-    }
-    return map;
+        return MarkNodeRow();
+    return _rows.at(row);
 }
 
 void MarkNodeModel::appendRow(const MarkNodeRow &row)

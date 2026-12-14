@@ -151,10 +151,10 @@ public:
     int count() const;
 
     /**
-     * @brief 以 role 名称为键返回一行数据
-     * @param row 行号，越界返回空 map
+     * @brief 返回一行的值类型副本
+     * @param row 行号，越界返回 type 为空的默认值
      */
-    Q_INVOKABLE QVariantMap at(int row) const;
+    Q_INVOKABLE MarkNodeRow at(int row) const;
 
     /** @brief 追加一行；childModel 的 parent 会转为本模型 */
     void appendRow(const MarkNodeRow &row);

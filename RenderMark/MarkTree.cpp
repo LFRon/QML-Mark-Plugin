@@ -21,7 +21,7 @@ void collectFlatten(const MarkNodeModel *model, QVariantList &out)
 {
     for (int i = 0; i < model->count(); ++i) {
         const MarkNodeRow *row = model->rowAt(i);
-        out.append(model->at(i));
+        out.append(QVariant::fromValue(*row));
         if (row->childModel)
             collectFlatten(row->childModel, out);
     }
@@ -86,22 +86,21 @@ QVariantList MarkTree::findAll(const QString &type) const
     const QVariantList flat = flatten();
     QVariantList result;
     for (const QVariant &entry : flat) {
-        const QVariantMap map = entry.toMap();
-        if (map.value(QStringLiteral("type")).toString() == type)
-            result.append(map);
+        if (entry.value<MarkNodeRow>().type == type)
+            result.append(entry);
     }
     return result;
 }
 
-QVariantMap MarkTree::findFirst(const QString &type) const
+MarkNodeRow MarkTree::findFirst(const QString &type) const
 {
     const QVariantList flat = flatten();
     for (const QVariant &entry : flat) {
-        const QVariantMap map = entry.toMap();
-        if (map.value(QStringLiteral("type")).toString() == type)
-            return map;
+        const MarkNodeRow row = entry.value<MarkNodeRow>();
+        if (row.type == type)
+            return row;
     }
-    return QVariantMap();
+    return MarkNodeRow();
 }
 
 QString MarkTree::printTree() const

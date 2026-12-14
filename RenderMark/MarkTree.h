@@ -31,7 +31,7 @@ public:
 
     /**
      * @brief 前序遍历展平整棵树
-     * @return 每个元素的 role 快照（QVariantMap），可直接在 QML 中遍历
+     * @return 每个元素是一行的值类型副本，可直接在 QML 中遍历
      */
     Q_INVOKABLE QVariantList flatten() const;
 
@@ -43,9 +43,9 @@ public:
 
     /**
      * @brief 查找第一个匹配类型的节点
-     * @return role 快照；找不到返回空 map
+     * @return 行数据的值类型副本；找不到返回 type 为空的默认值
      */
-    Q_INVOKABLE QVariantMap findFirst(const QString &type) const;
+    Q_INVOKABLE MarkNodeRow findFirst(const QString &type) const;
 
     /**
      * @brief 打印整棵树的结构到字符串
