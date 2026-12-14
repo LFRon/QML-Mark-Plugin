@@ -47,7 +47,7 @@ ListView {
             Behavior on opacity {
                 enabled: root.animate
                 SequentialAnimation {
-                    PauseAnimation { duration: Math.min(index * 40, 600) }
+                    PauseAnimation { duration: Math.max(0, Math.min(index * 40, 600)) }
                     NumberAnimation {
                         duration: 250
                         easing.type: Easing.OutQuad

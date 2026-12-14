@@ -26,7 +26,8 @@ QVariant MarkRenderModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> MarkRenderModel::roleNames() const
 {
-    return {{NodeRole, "node"}};
+    static const QHash<int, QByteArray> names = {{NodeRole, "node"}};
+    return names;
 }
 
 int MarkRenderModel::count() const
