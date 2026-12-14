@@ -1,0 +1,47 @@
+#include "MarkRenderModel.h"
+
+MarkRenderModel::MarkRenderModel(QObject *parent)
+    : QAbstractListModel(parent)
+{
+}
+
+int MarkRenderModel::rowCount(const QModelIndex &parent) const
+{
+    if (parent.isValid())
+        return 0;
+    return _rows.size();
+}
+
+QVariant MarkRenderModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() < 0 || index.row() >= _rows.size()
+        || role != NodeRole) {
+        return QVariant();
+    }
+    return QVariant::fromValue(_rows.at(index.row()));
+}
+
+QHash<int, QByteArray> MarkRenderModel::roleNames() const
+{
+    return {{NodeRole, "node"}};
+}
+
+int MarkRenderModel::count() const
+{
+    return _rows.size();
+}
+
+MarkNodeRow MarkRenderModel::at(int row) const
+{
+    if (row < 0 || row >= _rows.size())
+        return MarkNodeRow();
+    return _rows.at(row);
+}
+
+void MarkRenderModel::appendRow(const MarkNodeRow &row)
+{
+    beginInsertRows(QModelIndex(), _rows.size(), _rows.size());
+    _rows.append(row);
+    endInsertRows();
+    emit countChanged();
+}
