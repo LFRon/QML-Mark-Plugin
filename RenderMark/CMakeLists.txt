@@ -52,6 +52,7 @@ set(RENDERMARK_QML_FILES
 set(RENDERMARK_HEADERS
     Mark.h
     MarkNodeModel.h
+    MarkRenderProjection.h
     MarkTree.h
     MathTextItem.h
 )
@@ -59,6 +60,7 @@ set(RENDERMARK_HEADERS
 set(RENDERMARK_SOURCES
     Mark.cpp
     MarkNodeModel.cpp
+    MarkRenderProjection.cpp
     MarkTree.cpp
     MathTextItem.cpp
 )
