@@ -202,7 +202,7 @@ Component.onCompleted: {
 }
 ```
 
-自定义文件与内置组件遵循同一约定：声明 `required property var node` 与 `required property var renderMark`，`node` 是模型行的 role 快照。相对路径以 `MarkNodeComponent.qml` 所在目录为基准，外部工程建议写绝对 URL；改动只影响之后创建的节点，已在屏的内容需重设 `markdown` / `tree` 才会重建。
+自定义文件与内置组件遵循同一约定：声明 `required property markNodeRow node` 与 `required property MarkRenderHost renderMark`。`node` 是模型行的值类型副本（C++ `MarkNodeRow` 的 QML 映射，字段与 role 同名），`renderMark` 是渲染宿主 `MarkRenderHost`，提供 `style`、`nodeSources`、`baseUrl` 与链接安全策略。相对路径以 `MarkNodeComponent.qml` 所在目录为基准，外部工程建议写绝对 URL；改动只影响之后创建的节点，已在屏的内容需重设 `markdown` / `tree` 才会重建。
 
 可替换键为 cmark 类型字符串：`document`、`paragraph`、`heading`、`text`、`link`、`image`、`list`、`item`、`tasklist`、`code_block`、`code`、`block_quote`、`thematic_break`、`table`、`table_header`、`table_row`、`table_cell`、`strong`、`emph`、`strikethrough`、`html_block`、`html_inline`、`footnote_definition`、`footnote_reference`、`softbreak`、`linebreak`、`unknown`。
 
@@ -222,7 +222,8 @@ Component.onCompleted: {
 - **模型**：每层节点是一个 `MarkNodeModel`，行数据以 role 暴露（`type`/`content`/继承态/`childModel`）；`MarkTree` 就是顶层模型
 - **分发**：`MarkNodeComponent` 是 `Loader`，按 `node.type` 从 `nodeSources` 取文件，`setSource(url, { node, renderMark })` 在创建时注入属性
 - **递归**：块级节点进入 `MarkColumnNodeComponent` 遍历 `childModel`；行内节点由 `MarkInlineText` 拼一段富文本；表格用 `GridLayout` 扁平化排列，保证列宽对齐
-- **初始化**：组件声明 `required property`，属性随创建注入，不做 `init()` 与判空；`node` 是 role 快照，不存在父链，继承态在模型构建期算好
+- **初始化**：组件声明 `required property`，属性随创建注入，不做 `init()` 与判空；`node` 是 `markNodeRow` 值类型副本，不存在父链，继承态在模型构建期算好
+- **类型边界**：节点组件只依赖 `MarkRenderHost`（样式 / 链接 / 节点映射契约），`RenderMark` 继承它并负责解析与滚动。子组件若直接引用 `RenderMark`，会与其内部实例化的分发器形成 QML 文件类型环，模块加载时直接失败
 - **样式**：`style` 是 `QtObject`，属性变更会通知全部绑定，切主题不重建组件
 
 ## 项目结构
@@ -240,7 +241,8 @@ MarkQml/
 ├─ RenderMark/               渲染库：QML 模块、解析器、分层模型
 │  ├─ Mark.cpp               解析器，直接产出模型树
 │  ├─ MarkNodeModel.*        分层节点模型（role + childModel）
-│  └─ MarkTree.*             顶层模型与查询接口
+│  ├─ MarkTree.*             顶层模型与查询接口
+│  └─ MarkRenderHost.qml     渲染宿主契约（样式 / 链接 / 节点映射）
 ├─ tests/                    QML 回归测试与 fixtures
 └─ docs/                     设计与审阅文档
 ```
@@ -258,10 +260,11 @@ qmltestrunner -input tests/tst_render_mark.qml \
 
 - `MarkNode` 类删除：节点数据由 `MarkNodeModel` 的 role 提供，`MarkTree` 本身是顶层模型
 - `MarkTree.root`、`MarkNode.children` 移除：子节点统一用 `childModel`（`count` + `at(row)`）
-- `item.astNode` → `item.node`：节点组件拿到的都是 role 快照
+- `item.astNode` → `item.node`：节点组件拿到的是 `markNodeRow` 值类型副本
 - `plainText()` → `plainText` role；`isXxx()` 方法改为比较 `node.type`
 - 大纲组件 `MarkOutline`、`scrollToHeading()`、`treeReady` 信号与节点回调机制移除
-- `MarkTree.depthOf/contains/removeNode/replaceNode` 移除；`flatten/findAll/findFirst` 返回 role 快照
+- `MarkTree.depthOf/contains/removeNode/replaceNode` 移除；`flatten/findAll` 返回 `markNodeRow` 列表，`findFirst` 返回单个值类型（找不到时 `type` 为空）
+- 节点组件属性类型化：`node` 声明为 `markNodeRow`，`renderMark` 声明为 `MarkRenderHost`；`RenderMark` 由 `MarkRenderHost` 派生
 - 新增继承态 role：`bold`、`italic`、`strikeout`、`underline`、`headingLevel`、`colorKind`、`indexInParent`、`listOrdered`、`listStart`、`blockQuoteDepth`
 
 ## 许可证

@@ -202,7 +202,7 @@ Component.onCompleted: {
 }
 ```
 
-A custom file follows the same contract: declare `required property var node` and `required property var renderMark`, where `node` is the role snapshot of a model row. Relative paths resolve against the `MarkNodeComponent.qml` directory; use absolute URLs for files outside this module. Overrides only affect nodes created afterwards — reassign `markdown` / `tree` to rebuild what is already on screen.
+A custom file follows the same contract: declare `required property markNodeRow node` and `required property MarkRenderHost renderMark`. `node` is a value-type copy of the model row (the QML mapping of C++ `MarkNodeRow`, fields named after the roles); `renderMark` is the render host `MarkRenderHost`, exposing `style`, `nodeSources`, `baseUrl` and the link-safety policy. Relative paths resolve against the `MarkNodeComponent.qml` directory; use absolute URLs for files outside this module. Overrides only affect nodes created afterwards — reassign `markdown` / `tree` to rebuild what is already on screen.
 
 Replaceable keys are cmark type strings: `document`, `paragraph`, `heading`, `text`, `link`, `image`, `list`, `item`, `tasklist`, `code_block`, `code`, `block_quote`, `thematic_break`, `table`, `table_header`, `table_row`, `table_cell`, `strong`, `emph`, `strikethrough`, `html_block`, `html_inline`, `footnote_definition`, `footnote_reference`, `softbreak`, `linebreak`, `unknown`.
 
@@ -222,7 +222,8 @@ Replaceable keys are cmark type strings: `document`, `paragraph`, `heading`, `te
 - **Model**: each level is a `MarkNodeModel`; rows expose roles (`type`/`content`/inherited style/`childModel`), and `MarkTree` is the top-level model
 - **Dispatch**: `MarkNodeComponent` is a `Loader`; it looks up `node.type` in `nodeSources` and calls `setSource(url, { node, renderMark })`, injecting properties at creation
 - **Recursion**: block nodes iterate `childModel` through `MarkColumnNodeComponent`; inline nodes are merged into one rich-text run by `MarkInlineText`; tables are flattened into a `GridLayout` so columns stay aligned
-- **Initialization**: components declare `required property`, so properties arrive at creation — no `init()` and no null guards; `node` is a role snapshot with no parent chain, and inherited state is computed when the model is built
+- **Initialization**: components declare `required property`, so properties arrive at creation — no `init()` and no null guards; `node` is a `markNodeRow` value-type copy with no parent chain, and inherited state is computed when the model is built
+- **Type boundary**: node components depend only on `MarkRenderHost` (the style / link / node-source contract); `RenderMark` derives from it and owns parsing and scrolling. Referencing `RenderMark` from a node component would create a QML file-type cycle with the dispatcher it instantiates, and the module would fail to load
 - **Styling**: `style` is a `QtObject`, so property changes notify every binding and theme switches avoid rebuilding components
 
 ## Project Structure
@@ -240,7 +241,8 @@ MarkQml/
 ├─ RenderMark/               QML module + parser + model + export
 │  ├─ Mark.cpp               parser, produces the model tree
 │  ├─ MarkNodeModel.*        layered node model (roles + childModel)
-│  └─ MarkTree.*             top-level model and queries
+│  ├─ MarkTree.*             top-level model and queries
+│  └─ MarkRenderHost.qml     render-host contract (style / links / node map)
 ├─ tests/                    QML regression tests and fixtures
 └─ docs/                     design and review documents
 ```
@@ -258,10 +260,11 @@ Three suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML e
 
 - `MarkNode` is gone: row data comes from `MarkNodeModel` roles, and `MarkTree` itself is the top-level model
 - `MarkTree.root` and `MarkNode.children` are removed: child nodes use `childModel` (`count` + `at(row)`)
-- `item.astNode` → `item.node`: node components receive role snapshots
+- `item.astNode` → `item.node`: node components receive a `markNodeRow` value-type copy
 - `plainText()` → the `plainText` role; `isXxx()` methods become `node.type` comparisons
 - The `MarkOutline` component, `scrollToHeading()`, the `treeReady` signal and the per-node callback mechanism are removed
-- `MarkTree.depthOf/contains/removeNode/replaceNode` are removed; `flatten/findAll/findFirst` return role snapshots
+- `MarkTree.depthOf/contains/removeNode/replaceNode` are removed; `flatten/findAll` return `markNodeRow` lists and `findFirst` returns a single value type (empty `type` when not found)
+- Node component properties are typed: `node` as `markNodeRow`, `renderMark` as `MarkRenderHost`; `RenderMark` derives from `MarkRenderHost`
 - New inherited-state roles: `bold`, `italic`, `strikeout`, `underline`, `headingLevel`, `colorKind`, `indexInParent`, `listOrdered`, `listStart`, `blockQuoteDepth`
 
 ## License
