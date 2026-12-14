@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import RenderMark
 
 /**
@@ -66,7 +65,7 @@ MarkRenderHost {
 
     implicitHeight: fitContent ? contentHeight : 0
     height: fitContent ? contentHeight : implicitHeight
-    interactive: !fitContent
+    interactive: false
 
     // 内置 Mark 解析器
     Mark {
@@ -136,29 +135,40 @@ MarkRenderHost {
     }
 
     // Flickable 内容区域
-    contentWidth: contentRectangle.width
-    contentHeight: contentRectangle.height
+    contentWidth: fitContent
+        ? contentRectangle.width
+        : (contentRectangle.activeLoader.item
+           ? contentRectangle.activeLoader.item.contentWidth : width)
+    contentHeight: fitContent
+        ? contentRectangle.height
+        : (contentRectangle.activeLoader.item
+           ? contentRectangle.activeLoader.item.contentHeight : 0)
     clip: true
 
     Rectangle {
         id: contentRectangle
 
+        readonly property Loader activeLoader: root.fitContent
+            ? fullContentLoader : dynamicContentLoader
+
         color: root.bgColor
-        width: root.fitContent ? contentLoader.width : root.width
-        height: root.fitContent ? contentLoader.height : root.height
+        width: activeLoader.width
+        height: activeLoader.height
 
         Loader {
-            id: contentLoader
+            id: dynamicContentLoader
 
-            sourceComponent: root.fitContent ? fullContent : dynamicContent
+            active: !root.fitContent
+            width: root.width
+            height: root.height
+            sourceComponent: dynamicContent
+        }
 
-            states: State {
-                when: !root.fitContent
-                PropertyChanges {
-                    width: root.width
-                    height: root.height
-                }
-            }
+        Loader {
+            id: fullContentLoader
+
+            active: root.fitContent
+            sourceComponent: fullContent
         }
     }
 
@@ -180,7 +190,4 @@ MarkRenderHost {
             animate: root.animate
         }
     }
-
-    ScrollBar.vertical: ScrollBar {  }
-    ScrollBar.horizontal: ScrollBar {  }
 }

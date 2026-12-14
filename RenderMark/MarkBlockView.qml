@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import RenderMark
 
 /**
@@ -15,6 +16,9 @@ ListView {
     contentWidth: Math.max(root.width, root._maxContentWidth)
     spacing: 8
     clip: true
+
+    ScrollBar.vertical: ScrollBar {}
+    ScrollBar.horizontal: ScrollBar {}
 
     onModelChanged: {
         _resetContentWidth()
