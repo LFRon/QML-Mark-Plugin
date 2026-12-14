@@ -206,9 +206,6 @@ Window {
                 contentHeight: renderMark.fitContent
                     ? Math.max(height, renderMark.contentHeight + 32) : height
 
-                ScrollBar.vertical: ScrollBar {}
-                ScrollBar.horizontal: ScrollBar {}
-
                 RenderMark {
                     id: renderMark
                     x: 16
