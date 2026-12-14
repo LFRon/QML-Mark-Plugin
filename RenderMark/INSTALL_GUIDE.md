@@ -127,7 +127,7 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/rendermark_export.h"
 )
 ```
 
-**作用**：把 `Mark.h`、`MarkNode.h`、`MarkTree.h` 以及自动生成的 `rendermark_export.h` 复制到 `include/RenderMark/` 下。
+**作用**：把 `Mark.h`、`MarkNodeModel.h`、`MarkTree.h` 以及自动生成的 `rendermark_export.h` 复制到 `include/RenderMark/` 下。
 
 外部项目写 `#include <Mark.h>` 时，CMake 会通过 `INTERFACE_INCLUDE_DIRECTORIES` 告诉编译器去 `include/RenderMark/` 里找。
 
@@ -371,7 +371,7 @@ D:/temp/RenderMark/
 │   └── cmark-gfm-extensions.dll     # cmark-gfm 扩展运行时（Windows）
 ├── include/RenderMark/
 │   ├── Mark.h                        # C++ 头文件
-│   ├── MarkNode.h
+│   ├── MarkNodeModel.h
 │   ├── MarkTree.h
 │   └── rendermark_export.h           # 自动生成的导出/导入宏头文件
 ├── lib/
@@ -457,7 +457,8 @@ Window {
 
     Component.onCompleted: {
         let tree = parser.parse("# Hello\n\nThis is **bold**.")
-        console.log(tree.root.plainText())
+        console.log(tree.printTree())
+        console.log("top-level rows:", tree.count)
     }
 }
 ```

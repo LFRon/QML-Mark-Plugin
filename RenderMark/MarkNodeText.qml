@@ -6,111 +6,79 @@ import QtQuick.Controls
 /**
  * @brief 文本节点（text）渲染组件
  *
- * 核心文本标签，通过遍历父节点链判断 heading 级别、粗体、斜体、
- * 下划线（链接）、删除线等样式。
+ * 样式依赖模型行上的继承态 role（bold / italic / underline / strikeout /
+ * headingLevel / colorKind），无需回溯父节点链。
  */
 Label {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
     readonly property var astStyle: renderMark ? renderMark.style : null
 
-    function init(node, rm) {
-        astNode = node;
+    function init(nodeData, rm) {
+        node = nodeData;
         renderMark = rm;
     }
 
     Binding on text {
-        value: root.astNode ? root.astNode.content : ""
-        when: root.astNode !== null
+        value: root.node ? root.node.content : ""
+        when: root.node !== null
     }
 
     Binding on color {
         value: {
-            if (!root.astNode || !root.astStyle) return "black";
-            var p = root.astNode.parentNode;
-            while (p) {
-                if (p.isLink && p.isLink())             return root.astStyle.linkStyle.color;
-                if (p.isStrong && p.isStrong())         return root.astStyle.strongStyle.color;
-                if (p.isEmphasis && p.isEmphasis())     return root.astStyle.emphasisStyle.color;
-                if (p.isCode && p.isCode())             return root.astStyle.codeStyle.color;
-                if (p.isStrikethrough && p.isStrikethrough()) return root.astStyle.strikethroughStyle.color;
-                p = p.parentNode;
+            if (!root.node || !root.astStyle)
+                return "black"
+            switch (root.node.colorKind) {
+            case "link":          return root.astStyle.linkStyle.color
+            case "strong":        return root.astStyle.strongStyle.color
+            case "emph":          return root.astStyle.emphasisStyle.color
+            case "code":          return root.astStyle.codeStyle.color
+            case "strikethrough": return root.astStyle.strikethroughStyle.color
+            default:              return root.astStyle.textStyle.color
             }
-            return root.astStyle.textStyle.color;
         }
-        when: root.astNode !== null && root.astStyle !== null
+        when: root.node !== null && root.astStyle !== null
     }
 
     Binding on font.pixelSize {
         value: {
-            if (!root.astNode || !root.astStyle) return 14;
-            let parentNode = root.astNode.parentNode;
-            if (parentNode && parentNode.isHeading && parentNode.isHeading()) {
-                switch (parentNode.level) {
-                    case 1: return root.astStyle.headingStyle.h1Size;
-                    case 2: return root.astStyle.headingStyle.h2Size;
-                    case 3: return root.astStyle.headingStyle.h3Size;
-                    case 4: return root.astStyle.headingStyle.h4Size;
-                    case 5: return root.astStyle.headingStyle.h5Size;
-                    case 6: return root.astStyle.headingStyle.h6Size;
-                }
+            if (!root.node || !root.astStyle)
+                return 14
+            switch (root.node.headingLevel) {
+            case 1: return root.astStyle.headingStyle.h1Size
+            case 2: return root.astStyle.headingStyle.h2Size
+            case 3: return root.astStyle.headingStyle.h3Size
+            case 4: return root.astStyle.headingStyle.h4Size
+            case 5: return root.astStyle.headingStyle.h5Size
+            case 6: return root.astStyle.headingStyle.h6Size
             }
-            return root.astStyle.textStyle.fontSize;
+            return root.astStyle.textStyle.fontSize
         }
-        when: root.astNode !== null && root.astStyle !== null
+        when: root.node !== null && root.astStyle !== null
     }
 
     Binding on font.bold {
-        value: {
-            if (!root.astNode || !root.astStyle) return false;
-            var p = root.astNode.parentNode;
-            while (p) {
-                if (p.isStrong && p.isStrong()) return root.astStyle.strongStyle.bold;
-                p = p.parentNode;
-            }
-            return false;
-        }
-        when: root.astNode !== null && root.astStyle !== null
+        value: root.node && root.astStyle ? root.node.bold && root.astStyle.strongStyle.bold : false
+        when: root.node !== null && root.astStyle !== null
     }
 
     Binding on font.italic {
-        value: {
-            if (!root.astNode || !root.astStyle) return false;
-            var p = root.astNode.parentNode;
-            while (p) {
-                if (p.isEmphasis && p.isEmphasis()) return root.astStyle.emphasisStyle.italic;
-                p = p.parentNode;
-            }
-            return false;
-        }
-        when: root.astNode !== null && root.astStyle !== null
+        value: root.node && root.astStyle
+            ? root.node.italic && root.astStyle.emphasisStyle.italic : false
+        when: root.node !== null && root.astStyle !== null
     }
 
     Binding on font.underline {
-        value: {
-            if (!root.astNode || !root.astStyle) return false;
-            var p = root.astNode.parentNode;
-            while (p) {
-                if (p.isLink && p.isLink()) return root.astStyle.linkStyle.underline;
-                p = p.parentNode;
-            }
-            return false;
-        }
-        when: root.astNode !== null && root.astStyle !== null
+        value: root.node && root.astStyle
+            ? root.node.underline && root.astStyle.linkStyle.underline : false
+        when: root.node !== null && root.astStyle !== null
     }
 
     Binding on font.strikeout {
-        value: {
-            if (!root.astNode || !root.astStyle) return false;
-            var p = root.astNode.parentNode;
-            while (p) {
-                if (p.isStrikethrough && p.isStrikethrough()) return root.astStyle.strikethroughStyle.strikeout;
-                p = p.parentNode;
-            }
-            return false;
-        }
-        when: root.astNode !== null && root.astStyle !== null
+        value: root.node && root.astStyle
+            ? root.node.strikeout && root.astStyle.strikethroughStyle.strikeout : false
+        when: root.node !== null && root.astStyle !== null
     }
 }

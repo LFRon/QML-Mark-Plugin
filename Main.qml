@@ -36,7 +36,7 @@ Window {
 "| 名称 | 类型 | 说明 |\n" +
 "|------|------|------|\n" +
 "| Mark | class | Markdown 解析器 |\n" +
-"| MarkNode | class | AST 节点 |\n" +
+"| MarkNodeModel | model | 分层节点模型 |\n" +
 "| MarkTree | class | AST 树容器 |\n\n" +
 "> 这是一段引用块的内容。\n\n" +
 "---\n\n" +
@@ -190,7 +190,7 @@ Window {
 
                 // heading 渲染完成时手动注册到大纲组件
                 headingNodeCallback: (item) => {
-                    outlineView.registerHeading(item.astNode, item)
+                    outlineView.registerHeading(item.node, item)
                 }
             }
 

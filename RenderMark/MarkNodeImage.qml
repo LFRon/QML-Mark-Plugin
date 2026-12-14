@@ -13,7 +13,7 @@ import QtQuick
 Item {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
 
     readonly property var astStyle: renderMark ? renderMark.style : null
@@ -51,8 +51,8 @@ Item {
         return Math.min(200, maxImageHeight > 0 ? maxImageHeight : 200)
     }
 
-    function init(node, rm) {
-        astNode = node
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
     }
 
@@ -69,9 +69,9 @@ Item {
 
         Binding on source {
             value: {
-                if (!root.astNode)
+                if (!root.node)
                     return ""
-                var url = root.astNode.url
+                var url = root.node.url
                 if (!url)
                     return ""
                 if (root.renderMark && !root.renderMark.isSafeImageUrl(url))
@@ -88,12 +88,12 @@ Item {
                 }
                 return url
             }
-            when: root.astNode !== null
+            when: root.node !== null
         }
 
         onStatusChanged: {
-            if (status === Image.Error && root.astNode)
-                console.log("Failed to load image:", root.astNode.url)
+            if (status === Image.Error && root.node)
+                console.log("Failed to load image:", root.node.url)
         }
     }
 
@@ -119,7 +119,7 @@ Item {
             }
 
             Text {
-                text: root.astNode ? root.astNode.url : ""
+                text: root.node ? root.node.url : ""
                 color: root.astStyle ? root.astStyle.imageStyle.placeholderTextColor : "#1a1a2e"
                 font.pixelSize: root.astStyle ? root.astStyle.imageStyle.placeholderFontSize * 0.75 : 10
                 opacity: 0.6

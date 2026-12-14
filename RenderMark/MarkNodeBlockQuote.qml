@@ -10,13 +10,13 @@ import QtQuick
 Rectangle {
     id: root
 
-    property var astNode: null
+    property var node: null
     readonly property var astStyle: renderMark ? renderMark.style : null
     readonly property var cache: renderMark ? renderMark.compCache : null
     property var renderMark: null
 
-    function init(node, rm) {
-        astNode = node;
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm;
     }
 
@@ -54,7 +54,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.leftMargin: root.astStyle ? root.astStyle.blockQuoteStyle.leftPadding : 12
         width: Math.max(0, root.width - leftBar.width - (root.astStyle ? root.astStyle.blockQuoteStyle.leftPadding : 12))
-        astNode: root.astNode
+        node: root.node
         renderMark: root.renderMark
     }
 }

@@ -208,7 +208,7 @@ TestCase {
         item.source = "file:///tmp/%ZZ-missing.md"
         wait(30)
         verify(item.tree !== null)
-        verify(item.tree.root === null)
+        verify(item.tree.count === 0)
         item.destroy()
     }
 

@@ -143,7 +143,7 @@ if(NOT VCPKG_TOOLCHAIN)
     endif()
 endif()
 
-project(MarkQml VERSION 1.1.0 LANGUAGES CXX)
+project(MarkQml VERSION 2.0.0 LANGUAGES CXX)
 
 # NDK 工具链把 find_package 限制在 CMAKE_FIND_ROOT_PATH 内。Qt Creator 会传这个变量，
 # 命令行/构建档案不会；补上 kit 的 Qt 前缀，保证独立 configure 也能找到 Qt6。

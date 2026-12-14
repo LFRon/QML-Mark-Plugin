@@ -13,35 +13,32 @@ import QtQuick.Layouts
 GridLayout {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
 
     readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property var alignments: root.astNode ? root.astNode.alignments : []
+    readonly property var alignments: root.node ? root.node.alignments : []
     readonly property var cellModel: {
-        if (!root.astNode)
+        if (!root.node || !root.node.childModel)
             return []
         var flat = []
-        var rows = root.astNode.children
-        for (var r = 0; r < rows.length; ++r) {
-            var cells = rows[r].children
-            for (var c = 0; c < cells.length; ++c) {
-                flat.push({
-                    cellNode: cells[c],
-                    rowNode: rows[r],
-                    colIndex: c
-                })
-            }
+        var rows = root.node.childModel
+        for (var r = 0; r < rows.count; ++r) {
+            var row = rows.at(r)
+            if (!row.childModel)
+                continue
+            for (var c = 0; c < row.childModel.count; ++c)
+                flat.push({ cellNode: row.childModel.at(c), rowNode: row, colIndex: c })
         }
         return flat
     }
 
-    function init(node, rm) {
-        astNode = node
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
     }
 
-    columns: root.astNode ? root.astNode.columns : 1
+    columns: root.node ? root.node.columns : 1
     rowSpacing: 0
     columnSpacing: 0
     width: parent ? parent.width : implicitWidth
@@ -52,11 +49,10 @@ GridLayout {
         MarkNodeTableCell {
             required property var modelData
 
-            astNode: modelData.cellNode
+            node: modelData.cellNode
             renderMark: root.renderMark
             isHeaderRow: modelData.rowNode.isHeader
-            alignment: root.alignments.length > modelData.colIndex
-                ? root.alignments[modelData.colIndex] : 0
+            alignment: modelData.cellNode.alignment
         }
     }
 }

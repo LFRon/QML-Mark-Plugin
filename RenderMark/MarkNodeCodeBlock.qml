@@ -14,16 +14,16 @@ import QtQuick.Layouts
 Rectangle {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
     property bool wrapCode: renderMark ? renderMark.codeWrap : true
 
     readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property string code: root.astNode ? root.astNode.content : ""
-    readonly property string language: root.astNode ? root.astNode.language : ""
+    readonly property string code: root.node ? root.node.content : ""
+    readonly property string language: root.node ? root.node.language : ""
 
-    function init(node, rm) {
-        astNode = node
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
     }
 

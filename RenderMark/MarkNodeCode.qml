@@ -10,12 +10,12 @@ import QtQuick
 Rectangle {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
     readonly property var astStyle: renderMark ? renderMark.style : null
 
-    function init(node, rm) {
-        astNode = node;
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm;
     }
 
@@ -41,8 +41,8 @@ Rectangle {
         id: textItem
         anchors.centerIn: parent
         Binding on text {
-            value: root.astNode ? root.astNode.content : ""
-            when: root.astNode !== null
+            value: root.node ? root.node.content : ""
+            when: root.node !== null
         }
         Binding on color {
             value: root.astStyle.codeStyle.color

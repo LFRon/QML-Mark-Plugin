@@ -13,35 +13,24 @@ import QtQuick
 Row {
     id: root
 
-    property var astNode: null
+    property var node: null
     readonly property var astStyle: renderMark ? renderMark.style : null
     readonly property var cache: renderMark ? renderMark.compCache : null
     property var renderMark: null
 
-    readonly property bool isTasklist: astNode ? astNode.isTasklist : false
-    readonly property bool isChecked: astNode ? astNode.tasklistChecked : false
+    readonly property bool isTasklist: node ? node.isTasklist : false
+    readonly property bool isChecked: node ? node.tasklistChecked : false
 
-    function init(node, rm) {
-        astNode = node
+    // Item index inside the parent list, provided by the model row.
+    property int _itemIndex: root.node ? root.node.indexInParent : 0
+
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
     }
 
     spacing: root.astStyle ? root.astStyle.itemStyle.bulletRightMargin : 8
     width: parent ? parent.width : implicitWidth
-
-    // Compute the item index within the parent list for ordered markers.
-    property int _itemIndex: {
-        if (!root.astNode)
-            return 0
-        let listNode = root.astNode.parentNode
-        if (!listNode || !listNode.isList())
-            return 0
-        for (let i = 0; i < listNode.children.length; ++i) {
-            if (listNode.children[i] === root.astNode)
-                return i
-        }
-        return 0
-    }
 
     // Marker: checkbox for task items, bullet/number otherwise.
     Item {
@@ -56,13 +45,10 @@ Row {
             id: markerText
             visible: !root.isTasklist
             text: {
-                if (!root.astNode)
+                if (!root.node || !root.node.inList)
                     return "•"
-                let listNode = root.astNode.parentNode
-                if (!listNode || !listNode.isList())
-                    return "•"
-                if (listNode.ordered)
-                    return (root._itemIndex + listNode.start) + "."
+                if (root.node.listOrdered)
+                    return (root._itemIndex + root.node.listStart) + "."
                 return "•"
             }
             color: root.astStyle ? root.astStyle.itemStyle.color : "#1a1a2e"
@@ -97,7 +83,7 @@ Row {
     MarkColumnNodeComponent {
         id: contentColumn
         width: Math.max(0, root.width - marker.width - root.spacing)
-        astNode: root.astNode
+        node: root.node
         renderMark: root.renderMark
     }
 }

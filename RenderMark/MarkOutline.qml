@@ -58,7 +58,7 @@ ListView {
 
     /**
      * @brief 注册 heading 节点与其对应的 QML Item，并追加到大纲数据
-     * @param node heading 对应的 MarkNode 指针
+     * @param node heading 的模型行快照（含 level / plainText role）
      * @param item heading 渲染后的 QML Item
      */
     function registerHeading(node, item) {
@@ -67,7 +67,7 @@ ListView {
                 node: node,
                 item: item,
                 level: node.level,
-                text: node.plainText ? node.plainText() : ""
+                text: node.plainText || ""
             });
             outlineData = outlineData;
         }

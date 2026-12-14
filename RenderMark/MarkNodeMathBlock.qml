@@ -12,14 +12,14 @@ import QtQuick
 Item {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
     property string formula: ""
 
     readonly property var astStyle: renderMark ? renderMark.style : null
 
-    function init(node, rm) {
-        astNode = node
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
     }
 

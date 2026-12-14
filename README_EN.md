@@ -2,14 +2,14 @@
 
 [简体中文](./README.md)
 
-A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into an AST, and QML components render it recursively — no WebEngine involved. The repository ships a reusable `RenderMark` library (`find_package(RenderMark)`) plus a demo application.
+A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a layered node model, and QML components render rows by role — no WebEngine involved. The repository ships a reusable `RenderMark` library (`find_package(RenderMark)`) plus a demo application.
 
 ![Screenshot](./readme_res/run.png)
 
 ## Features
 
 - **Pure QML rendering** — no embedded browser, low memory and startup cost
-- **AST-driven** — every Markdown node maps to its own QML component and can be replaced wholesale
+- **Layered data model** — every node level is a `QAbstractListModel`, rows expose roles, and components render them by role while staying replaceable
 - **GFM extensions** — tables, strikethrough, task lists, autolinks
 - **Block math (optional)** — `$$...$$` and `\[...\]` typeset natively by JKQTMathText, with a plain-text fallback; inline `$...$` stays literal text
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
@@ -173,8 +173,8 @@ RenderMark {
 | `markdown` | Markdown string, re-parsed on change |
 | `source` | file path or `file://` URL, loaded on change |
 | `baseUrl` | base directory for relative images, derived from `source` |
-| `tree` | externally supplied `MarkTree` (from `parser.parse()`) |
-| `parser` | built-in parser: `parse()` / `parseFile()` / `toHtml()` |
+| `tree` | top-level `MarkTree` model (from `parser.parse()`); each row carries roles and `childModel` |
+| `parser` | built-in parser: `parse()` / `parseFile()` / `toHtml()`; `parse()` returns the model tree |
 | `style` | style object (`QtObject`), theme changes apply live |
 | `baseFontSize` / `bgColor` | base font size / background color |
 | `fitContent` | size to content and let an outer ListView scroll |
@@ -204,7 +204,7 @@ RenderMark {
     markdown: "# Heading 1\n\n## Heading 2\n\nBody"
 
     onTreeReady: outline.rebuild()
-    headingNodeCallback: (item) => outline.registerHeading(item.astNode, item)
+    headingNodeCallback: (item) => outline.registerHeading(item.node, item)
 }
 
 MarkOutline {
@@ -215,7 +215,7 @@ MarkOutline {
 
 ### Per-node render callbacks
 
-Each node type passes its rendered QML item to a `<type>NodeCallback` (skipped while `null`). The call runs after `Component.onCompleted`, and the item exposes `astNode`, `astStyle` and `renderMark`.
+Each node type passes its rendered QML item to a `<type>NodeCallback` (skipped while `null`). The call runs after `Component.onCompleted`, and the item exposes `node` (role snapshot), `astStyle` and `renderMark`.
 
 | Node | Callback | Node | Callback |
 |---|---|---|---|
@@ -241,10 +241,10 @@ Each node type passes its rendered QML item to a `<type>NodeCallback` (skipped w
 Component {
     id: myCodeBlock
     Item {
-        property var astNode: null
+        property var node: null
         property var renderMark: null
         readonly property var astStyle: renderMark ? renderMark.style : null
-        function init(node, rm) { astNode = node; renderMark = rm }
+        function init(nodeData, rm) { node = nodeData; renderMark = rm }
     }
 }
 
@@ -253,13 +253,13 @@ Component.onCompleted: compCache.codeBlock = myCodeBlock
 
 Replaceable keys: `text`, `link`, `paragraph`, `heading`, `list`, `item`, `codeBlock`, `code`, `blockQuote`, `thematicBreak`, `table`, `tableHeader`, `tableRow`, `tableCell`, `image`, `document`, `strong`, `emphasis`, `strikethrough`, `htmlBlock`, `htmlInline`, `footnoteDefinition`, `footnoteReference`, `softbreak`, `linebreak`, `unknown`; unassigned keys keep the built-in implementation.
 
-A custom component must declare `astNode` / `renderMark` and implement `init(node, rm)`; guard bindings on them with `Binding { when: ... }` so the initialization window never reads `null`.
+A custom component must declare `node` / `renderMark` and implement `init(nodeData, rm)`; `node` is the role snapshot of a model row. Guard bindings on it with `Binding { when: ... }` so the initialization window never reads `null`.
 
 ## Rendering Architecture
 
 ```
-  Markdown ──▶ Mark::parse / parseFile ──▶ MarkTree(AST)
-                                              │
+  Markdown ──▶ Mark::parse / parseFile ──▶ MarkTree (top-level model)
+                                              │ row roles + childModel
                                               ▼
   RenderMark (Flickable)
     └─ Repeater ─▶ MarkNodeComponent (Loader)
@@ -268,9 +268,10 @@ A custom component must declare `astNode` / `renderMark` and implement `init(nod
          └─ table  ─▶ MarkNodeTable
 ```
 
-- **Dispatch**: `MarkNodeComponent` is a `Loader`; `sourceComponent` selects from `compCache`, and `onLoaded` calls `item.init(astNode, renderMark)`
-- **Recursion**: block nodes go through `MarkColumnNodeComponent`; inline nodes are merged into one rich-text run by `MarkInlineText`; tables are flattened into a `GridLayout` so columns stay aligned
-- **Initialization**: no `required property`; `init()` assigns and `Binding.when` guards, so nothing reads `null` before the `Loader` is ready
+- **Model**: each level is a `MarkNodeModel`; rows expose roles (`type`/`content`/inherited style/`childModel`), and `MarkTree` is the top-level model
+- **Dispatch**: `MarkNodeComponent` is a `Loader`; it looks up `node.type` in `compCache`, and `onLoaded` calls `item.init(node, renderMark)`
+- **Recursion**: block nodes iterate `childModel` through `MarkColumnNodeComponent`; inline nodes are merged into one rich-text run by `MarkInlineText`; tables are flattened into a `GridLayout` so columns stay aligned
+- **Initialization**: `node` is a role snapshot, so there is no parent chain; inherited state (bold, heading level, list index) is computed when the model is built
 - **Styling**: `style` is a `QtObject`, so property changes notify every binding and theme switches avoid rebuilding components
 
 ## Project Structure
@@ -285,7 +286,10 @@ MarkQml/
 │  └─ jkqtplotter/           JKQTMathText via local / Android Qt
 ├─ main.cpp / Main.qml       demo app (open file, themes, outline)
 ├─ AndroidFilePicker.*       Android content:// file picking
-├─ RenderMark/               QML module + parser + install export
+├─ RenderMark/               QML module + parser + model + export
+│  ├─ Mark.cpp               parser, produces the model tree
+│  ├─ MarkNodeModel.*        layered node model (roles + childModel)
+│  └─ MarkTree.*             top-level model and queries
 ├─ tests/                    QML regression tests and fixtures
 └─ docs/                     design and review documents
 ```
@@ -298,6 +302,15 @@ qmltestrunner -input tests/tst_render_mark.qml \
 ```
 
 Three suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML escaping), `tst_render_cjk` (CJK emphasis rules), `tst_render_math` (block formulas and fallback). See `tests/README.md` for details.
+
+## 2.0 API Changes
+
+- `MarkNode` is gone: row data comes from `MarkNodeModel` roles, and `MarkTree` itself is the top-level model
+- `MarkTree.root` and `MarkNode.children` are removed: child nodes use `childModel` (`count` + `at(row)`)
+- `item.astNode` → `item.node`: callbacks, the outline and custom components all receive role snapshots
+- `plainText()` → the `plainText` role; `isXxx()` methods become `node.type` comparisons
+- `MarkTree.depthOf/contains/removeNode/replaceNode` are removed; `flatten/findAll/findFirst` return role snapshots
+- New inherited-state roles: `bold`, `italic`, `strikeout`, `underline`, `headingLevel`, `colorKind`, `indexInParent`, `listOrdered`, `listStart`, `blockQuoteDepth`
 
 ## License
 

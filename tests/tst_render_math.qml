@@ -39,16 +39,6 @@ TestCase {
         }
     }
 
-    function findNodeType(node, type, out) {
-        if (!node)
-            return
-        if (node.type === type)
-            out.push(node)
-        var children = node.children || []
-        for (var i = 0; i < children.length; ++i)
-            findNodeType(children[i], type, out)
-    }
-
     function render(markdown) {
         var item = renderComponent.createObject(this)
         item.markdown = markdown
@@ -129,8 +119,7 @@ TestCase {
 
     function test_link_destination_is_restored() {
         var item = render("[x](https://example.com/$$a$$)")
-        var links = []
-        findNodeType(item.tree.root, "link", links)
+        var links = item.tree.findAll("link")
         compare(links.length, 1)
         compare(links[0].url, "https://example.com/$$a$$")
         item.destroy()

@@ -12,13 +12,13 @@ import QtQuick.Controls
 Item {
     id: root
 
-    property var astNode: null
+    property var node: null
     readonly property var astStyle: renderMark ? renderMark.style : null
     readonly property var cache: renderMark ? renderMark.compCache : null
     property var renderMark: null
 
-    function init(node, rm) {
-        astNode = node;
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm;
     }
 
@@ -30,7 +30,7 @@ Item {
         spacing: 0
 
         MarkRowNodeComponent {
-            astNode: root.astNode
+            node: root.node
             renderMark: root.renderMark
         }
     }
@@ -44,16 +44,16 @@ Item {
         ToolTip {
             visible: mouseArea.containsMouse
             Binding on text {
-                value: root.astNode ? root.astNode.url : ""
-                when: root.astNode !== null
+                value: root.node ? root.node.url : ""
+                when: root.node !== null
             }
             delay: 500
             timeout: 5000
         }
 
         onClicked: {
-            if (root.astNode && root.astNode.url && root.renderMark)
-                root.renderMark.openLink(root.astNode.url)
+            if (root.node && root.node.url && root.renderMark)
+                root.renderMark.openLink(root.node.url)
         }
     }
 }

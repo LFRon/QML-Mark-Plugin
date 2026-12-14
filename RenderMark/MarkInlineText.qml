@@ -17,7 +17,7 @@ import QtQuick
 TextEdit {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
 
     /** 0 = paragraph/table cell; 1..6 = heading level. */
@@ -29,8 +29,8 @@ TextEdit {
 
     readonly property var astStyle: renderMark ? renderMark.style : null
 
-    function init(node, rm) {
-        astNode = node
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
     }
 
@@ -74,11 +74,12 @@ TextEdit {
     }
 
     function renderChildren(node) {
-        if (!node || !node.children)
+        if (!node || !node.childModel)
             return ""
+        var children = node.childModel
         var out = ""
-        for (var i = 0; i < node.children.length; ++i)
-            out += renderNode(node.children[i])
+        for (var i = 0; i < children.count; ++i)
+            out += renderNode(children.at(i))
         return out
     }
 
@@ -86,20 +87,21 @@ TextEdit {
         if (!node)
             return ""
 
-        if (node.isText && node.isText())
+        var type = node.type
+        if (type === "text")
             return escapeHtml(node.content)
-        if (node.isSoftbreak && node.isSoftbreak())
+        if (type === "softbreak")
             return " "
-        if (node.isLinebreak && node.isLinebreak())
+        if (type === "linebreak")
             return "<br/>"
-        if (node.isStrong && node.isStrong())
+        if (type === "strong")
             return "<b>" + renderChildren(node) + "</b>"
-        if (node.isEmphasis && node.isEmphasis())
+        if (type === "emph")
             return "<i>" + renderChildren(node) + "</i>"
-        if (node.isStrikethrough && node.isStrikethrough())
+        if (type === "strikethrough")
             return "<s>" + renderChildren(node) + "</s>"
 
-        if (node.isCode && node.isCode()) {
+        if (type === "code") {
             var codeColor = astStyle ? astStyle.codeStyle.color : "#1a1a2e"
             var codeBg = astStyle ? astStyle.codeStyle.background : "#f1f5f9"
             return "<span style=\"font-family:monospace; color:" + codeColor
@@ -107,7 +109,7 @@ TextEdit {
                 + escapeHtml(node.content) + "</span>"
         }
 
-        if (node.isLink && node.isLink()) {
+        if (type === "link") {
             var label = renderChildren(node)
             var href = node.url || ""
             if (!renderMark || !renderMark.isSafeUrl(href))
@@ -117,14 +119,14 @@ TextEdit {
                 + "; text-decoration:underline;\">" + label + "</a>"
         }
 
-        if (node.isImage && node.isImage()) {
+        if (type === "image") {
             // QML rich text can only resolve resource-style image URLs; file
             // and network sources would become broken images. A paragraph
             // containing just an image is handled by MarkNodeParagraph and
             // MarkNodeImage instead. For a mixed text/image paragraph keep a
             // discoverable link placeholder.
             var src = node.url || ""
-            var alt = node.plainText ? node.plainText() : ""
+            var alt = node.plainText || ""
             if (!isSafeImageSource(src))
                 return escapeHtml(alt || src)
             var resolved = resolveImageSource(src)
@@ -134,16 +136,14 @@ TextEdit {
                 + qsTr("[图片: %1]").arg(escapeHtml(alt || resolved)) + "</a>"
         }
 
-        if (node.isHtmlInline && node.isHtmlInline())
+        if (type === "html_inline" || type === "html_block")
             return escapeHtml(node.content)
-        if (node.isHtmlBlock && node.isHtmlBlock())
-            return escapeHtml(node.content)
-        if (node.isFootnoteReference && node.isFootnoteReference())
+        if (type === "footnote_reference")
             return "[" + escapeHtml(node.content) + "]"
-        if (node.isUnknown && node.isUnknown())
-            return escapeHtml(node.content || (node.plainText ? node.plainText() : ""))
+        if (type === "unknown")
+            return escapeHtml(node.content || node.plainText)
 
-        if (node.children && node.children.length > 0)
+        if (node.childModel && node.childModel.count > 0)
             return renderChildren(node)
         return escapeHtml(node.content)
     }
@@ -187,7 +187,7 @@ TextEdit {
     font.pixelSize: effectiveFontSize
     font.bold: headingLevel > 0 || isHeaderCell
 
-    text: root.astNode ? root.renderChildren(root.astNode) : ""
+    text: root.node ? root.renderChildren(root.node) : ""
 
     onLinkActivated: function(link) {
         if (root.renderMark)

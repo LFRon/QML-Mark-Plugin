@@ -11,20 +11,20 @@ import QtQuick
 Row {
     id: root
 
-    property var astNode: null
+    property var node: null
     readonly property var astStyle: renderMark ? renderMark.style : null
     readonly property var cache: renderMark ? renderMark.compCache : null
     property var renderMark: null
 
-    function init(node, rm) {
-        astNode = node;
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm;
     }
 
     spacing: 0
 
     MarkRowNodeComponent {
-        astNode: root.astNode
+        node: root.node
         renderMark: root.renderMark
     }
 }

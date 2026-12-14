@@ -2,14 +2,14 @@
 
 [English](./README_EN.md)
 
-基于 **Qt 6 + QML** 的原生 Markdown 渲染器：`cmark-gfm` 把文本解析成 AST，QML 组件递归渲染，不依赖 WebEngine。仓库同时提供可复用的 `RenderMark` 库（`find_package(RenderMark)`）和一个演示程序。
+基于 **Qt 6 + QML** 的原生 Markdown 渲染器：`cmark-gfm` 把文本解析成分层的节点模型，QML 组件按 role 递归渲染，不依赖 WebEngine。仓库同时提供可复用的 `RenderMark` 库（`find_package(RenderMark)`）和一个演示程序。
 
 ![运行效果](./readme_res/run.png)
 
 ## 特性
 
 - **纯 QML 渲染** — 无内嵌浏览器，内存与启动开销都小
-- **AST 驱动** — 每种 Markdown 节点对应独立 QML 组件，可整体替换
+- **分层数据模型** — 每层节点都是 `QAbstractListModel`，行数据以 role 暴露，组件按 role 渲染并可整体替换
 - **GFM 扩展** — 表格、删除线、任务列表、自动链接
 - **块级数学公式（可选）** — `$$...$$` 与 `\[...\]` 由 JKQTMathText 原生排版，缺失时回退纯文本；行内 `$...$` 保持文本
 - **CJK 友好解析（默认）** — 使用修正 emphasis/strikethrough flanking 规则的 cmark-gfm fork
@@ -173,8 +173,8 @@ RenderMark {
 | `markdown` | Markdown 字符串，变化后自动解析 |
 | `source` | 文件路径或 `file://` URL，变化后自动加载 |
 | `baseUrl` | 相对图片的基准目录，`source` 加载时自动推导 |
-| `tree` | 外部传入 `MarkTree`（`parser.parse()` 的返回值） |
-| `parser` | 内置解析器：`parse()` / `parseFile()` / `toHtml()` |
+| `tree` | 顶层 `MarkTree` 模型（`parser.parse()` 的返回值），每行带 role 与 `childModel` |
+| `parser` | 内置解析器：`parse()` / `parseFile()` / `toHtml()`，`parse()` 返回模型树 |
 | `style` | 样式对象（`QtObject`），主题切换即时生效 |
 | `baseFontSize` / `bgColor` | 基础字号 / 背景色 |
 | `fitContent` | 高度跟随内容，滚动交给外层 ListView |
@@ -204,7 +204,7 @@ RenderMark {
     markdown: "# 标题一\n\n## 标题二\n\n正文"
 
     onTreeReady: outline.rebuild()
-    headingNodeCallback: (item) => outline.registerHeading(item.astNode, item)
+    headingNodeCallback: (item) => outline.registerHeading(item.node, item)
 }
 
 MarkOutline {
@@ -215,7 +215,7 @@ MarkOutline {
 
 ### 节点渲染回调
 
-每种节点渲染完成后把 QML Item 传给对应的 `<type>NodeCallback`，默认 `null` 时跳过。调用时机在 `Component.onCompleted` 之后，可读取 `item.astNode`、`item.astStyle`、`item.renderMark`。
+每种节点渲染完成后把 QML Item 传给对应的 `<type>NodeCallback`，默认 `null` 时跳过。调用时机在 `Component.onCompleted` 之后，可读取 `item.node`（role 快照）、`item.astStyle`、`item.renderMark`。
 
 | 节点 | 回调 | 节点 | 回调 |
 |---|---|---|---|
@@ -241,10 +241,10 @@ MarkOutline {
 Component {
     id: myCodeBlock
     Item {
-        property var astNode: null
+        property var node: null
         property var renderMark: null
         readonly property var astStyle: renderMark ? renderMark.style : null
-        function init(node, rm) { astNode = node; renderMark = rm }
+        function init(nodeData, rm) { node = nodeData; renderMark = rm }
     }
 }
 
@@ -253,13 +253,13 @@ Component.onCompleted: compCache.codeBlock = myCodeBlock
 
 可替换键：`text`、`link`、`paragraph`、`heading`、`list`、`item`、`codeBlock`、`code`、`blockQuote`、`thematicBreak`、`table`、`tableHeader`、`tableRow`、`tableCell`、`image`、`document`、`strong`、`emphasis`、`strikethrough`、`htmlBlock`、`htmlInline`、`footnoteDefinition`、`footnoteReference`、`softbreak`、`linebreak`、`unknown`；未赋值的键保持内置实现。
 
-自定义组件须声明 `astNode` / `renderMark` 两个属性并实现 `init(node, rm)`，依赖它们做绑定时用 `Binding { when: ... }`，避免初始化窗口中读到 `null`。
+自定义组件须声明 `node` / `renderMark` 两个属性并实现 `init(nodeData, rm)`；`node` 是模型行的 role 快照，依赖它做绑定时用 `Binding { when: ... }`，避免初始化窗口中读到 `null`。
 
 ## 渲染架构
 
 ```
-  Markdown ──▶ Mark::parse / parseFile ──▶ MarkTree(AST)
-                                              │
+  Markdown ──▶ Mark::parse / parseFile ──▶ MarkTree（顶层模型）
+                                              │ row 的 role/childModel
                                               ▼
   RenderMark（Flickable）
     └─ Repeater ─▶ MarkNodeComponent（Loader）
@@ -268,9 +268,10 @@ Component.onCompleted: compCache.codeBlock = myCodeBlock
          └─ 表格 ─▶ MarkNodeTable
 ```
 
-- **分发**：`MarkNodeComponent` 本质是 `Loader`，用 `sourceComponent` 从 `compCache` 选组件，`onLoaded` 里调 `item.init(astNode, renderMark)`
-- **递归**：块级节点先进入 `MarkColumnNodeComponent`；行内节点由 `MarkInlineText` 合成一段富文本；表格用 `GridLayout` 扁平化排列，保证列宽对齐
-- **初始化**：不用 `required property`，统一 `init()` 赋值 + `Binding.when` 守卫，避免 `Loader` 未就绪时读到 `null`
+- **模型**：每层节点是一个 `MarkNodeModel`，行数据以 role 暴露（`type`/`content`/继承态/`childModel`）；`MarkTree` 就是顶层模型
+- **分发**：`MarkNodeComponent` 是 `Loader`，按 `node.type` 查表从 `compCache` 选组件，`onLoaded` 里调 `item.init(node, renderMark)`
+- **递归**：块级节点进入 `MarkColumnNodeComponent` 遍历 `childModel`；行内节点由 `MarkInlineText` 拼一段富文本；表格用 `GridLayout` 扁平化排列，保证列宽对齐
+- **初始化**：`node` 是 role 快照，不存在父链；继承态（粗体、标题级别、列表序号）在模型构建期算好
 - **样式**：`style` 是 `QtObject`，属性变更会通知全部绑定，切主题不重建组件
 
 ## 项目结构
@@ -285,7 +286,10 @@ MarkQml/
 │  └─ jkqtplotter/           用本机 / Android Qt 编译 JKQTMathText
 ├─ main.cpp / Main.qml       演示程序（打开文件、主题、大纲）
 ├─ AndroidFilePicker.*       Android content:// 文件选择
-├─ RenderMark/               渲染库：QML 模块 + C++ 解析器 + 安装导出
+├─ RenderMark/               渲染库：QML 模块、解析器、分层模型
+│  ├─ Mark.cpp               解析器，直接产出模型树
+│  ├─ MarkNodeModel.*        分层节点模型（role + childModel）
+│  └─ MarkTree.*             顶层模型与查询接口
 ├─ tests/                    QML 回归测试与 fixtures
 └─ docs/                     设计与审阅文档
 ```
@@ -298,6 +302,15 @@ qmltestrunner -input tests/tst_render_mark.qml \
 ```
 
 三套用例：`tst_render_mark`（布局、表格、任务列表、代码块、HTML 转义）、`tst_render_cjk`（CJK 强调规则）、`tst_render_math`（块级公式与回退）。运行细节见 `tests/README.md`。
+
+## 2.0 API 变化
+
+- `MarkNode` 类删除：节点数据由 `MarkNodeModel` 的 role 提供，`MarkTree` 本身是顶层模型
+- `MarkTree.root`、`MarkNode.children` 移除：子节点统一用 `childModel`（`count` + `at(row)`）
+- `item.astNode` → `item.node`：回调、大纲、自定义组件拿到的都是 role 快照
+- `plainText()` → `plainText` role；`isXxx()` 方法改为比较 `node.type`
+- `MarkTree.depthOf/contains/removeNode/replaceNode` 移除；`flatten/findAll/findFirst` 返回 role 快照
+- 新增继承态 role：`bold`、`italic`、`strikeout`、`underline`、`headingLevel`、`colorKind`、`indexInParent`、`listOrdered`、`listStart`、`blockQuoteDepth`
 
 ## 许可证
 

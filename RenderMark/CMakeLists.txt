@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(RenderMark LANGUAGES CXX VERSION 1.0.0)
+project(RenderMark LANGUAGES CXX VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,14 +51,14 @@ set(RENDERMARK_QML_FILES
 
 set(RENDERMARK_HEADERS
     Mark.h
-    MarkNode.h
+    MarkNodeModel.h
     MarkTree.h
     MathTextItem.h
 )
 
 set(RENDERMARK_SOURCES
     Mark.cpp
-    MarkNode.cpp
+    MarkNodeModel.cpp
     MarkTree.cpp
     MathTextItem.cpp
 )

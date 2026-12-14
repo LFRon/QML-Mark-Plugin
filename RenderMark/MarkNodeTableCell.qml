@@ -13,15 +13,15 @@ import QtQuick.Layouts
 Rectangle {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
     property bool isHeaderRow: false
     property int alignment: 0
 
     readonly property var astStyle: renderMark ? renderMark.style : null
 
-    function init(node, rm) {
-        astNode = node
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
     }
 
@@ -44,7 +44,7 @@ Rectangle {
         x: root.astStyle ? root.astStyle.tableStyle.cellPadding : 8
         y: root.astStyle ? root.astStyle.tableStyle.cellPadding : 8
         width: Math.max(0, root.width - x * 2)
-        astNode: root.astNode
+        node: root.node
         renderMark: root.renderMark
         isTableCell: true
         isHeaderCell: root.isHeaderRow

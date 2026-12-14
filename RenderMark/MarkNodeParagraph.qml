@@ -1,5 +1,3 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 
 /**
@@ -14,112 +12,29 @@ import QtQuick
 Item {
     id: root
 
-    property var astNode: null
+    property var node: null
     property var renderMark: null
 
     readonly property var astStyle: renderMark ? renderMark.style : null
-    readonly property string soleMathFormula: findSoleMath(root.astNode)
-    readonly property var soleImageNode: root.soleMathFormula === ""
-        ? findSoleImage(root.astNode) : null
+    readonly property string soleMathFormula: root.node ? root.node.soleMathFormula : ""
+    readonly property string soleImageUrl: root.node ? root.node.soleImageUrl : ""
 
-    function init(node, rm) {
-        astNode = node
+    function init(nodeData, rm) {
+        node = nodeData
         renderMark = rm
-    }
-
-    function nodeText(node) {
-        if (!node)
-            return ""
-        if (node.isText && node.isText())
-            return node.content
-        if (node.isCode && node.isCode())
-            return "\u0000"
-        if (node.isSoftbreak && node.isSoftbreak())
-            return "\n"
-        if (node.isLinebreak && node.isLinebreak())
-            return "\n"
-        var out = ""
-        if (node.children) {
-            for (var i = 0; i < node.children.length; ++i)
-                out += nodeText(node.children[i])
-        }
-        return out
-    }
-
-    function blockQuoteDepth(node) {
-        var depth = 0
-        var parent = node ? node.parentNode : null
-        while (parent) {
-            if (parent.isBlockQuote && parent.isBlockQuote())
-                ++depth
-            parent = parent.parentNode
-        }
-        return depth
-    }
-
-    function stripBlockQuoteMarkers(text, depth) {
-        if (depth <= 0)
-            return text
-        var lines = text.split("\n")
-        for (var i = 0; i < lines.length; ++i) {
-            for (var level = 0; level < depth; ++level) {
-                var match = lines[i].match(/^\s*> ?/)
-                if (!match)
-                    break
-                lines[i] = lines[i].substring(match[0].length)
-            }
-        }
-        return lines.join("\n").trim()
-    }
-
-    function findSoleMath(node) {
-        if (!node)
-            return ""
-        var text = nodeText(node).trim()
-        if (text.indexOf("\u0000") >= 0)
-            return ""
-        if (text.length >= 4 && text.indexOf("$$") === 0
-                && text.lastIndexOf("$$") === text.length - 2)
-            return stripBlockQuoteMarkers(text.substring(2, text.length - 2).trim(),
-                                         blockQuoteDepth(node))
-        return ""
-    }
-
-    function findSoleImage(node) {
-        if (!node || !node.children)
-            return null
-        var image = null
-        for (var i = 0; i < node.children.length; ++i) {
-            var child = node.children[i]
-            if (!child)
-                continue
-            if (child.isImage && child.isImage()) {
-                if (image)
-                    return null
-                image = child
-            } else if (child.isText && child.isText()
-                       && String(child.content).trim() === "") {
-                continue
-            } else if (child.isSoftbreak && child.isSoftbreak()) {
-                continue
-            } else {
-                return null
-            }
-        }
-        return image
     }
 
     width: parent ? parent.width : implicitWidth
     implicitHeight: root.soleMathFormula !== ""
         ? mathLoader.height
-        : (root.soleImageNode ? imageLoader.height : inlineItem.height)
+        : (root.soleImageUrl !== "" ? imageLoader.height : inlineItem.height)
     height: implicitHeight
 
     MarkInlineText {
         id: inlineItem
-        visible: root.soleMathFormula === "" && !root.soleImageNode
+        visible: root.soleMathFormula === "" && root.soleImageUrl === ""
         width: root.width
-        astNode: root.astNode
+        node: root.node
         renderMark: root.renderMark
     }
 
@@ -131,22 +46,22 @@ Item {
             MarkNodeMathBlock {}
         }
         onLoaded: {
-            item.astNode = Qt.binding(function() { return root.astNode })
-            item.renderMark = Qt.binding(function() { return root.renderMark })
-            item.formula = Qt.binding(function() { return root.soleMathFormula })
+            item.node = Qt.binding(() => root.node)
+            item.renderMark = Qt.binding(() => root.renderMark)
+            item.formula = Qt.binding(() => root.soleMathFormula)
         }
     }
 
     Loader {
         id: imageLoader
-        active: !!root.soleImageNode
+        active: root.soleImageUrl !== ""
         width: root.width
         sourceComponent: Component {
             MarkNodeImage {}
         }
         onLoaded: {
-            item.astNode = Qt.binding(function() { return root.soleImageNode })
-            item.renderMark = Qt.binding(function() { return root.renderMark })
+            item.node = Qt.binding(() => ({ url: root.soleImageUrl }))
+            item.renderMark = Qt.binding(() => root.renderMark)
         }
     }
 }

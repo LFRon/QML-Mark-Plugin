@@ -269,7 +269,7 @@ Flickable {
     //
     // 约定：每个回调签名为 (item) => void，item 为该节点在 QML 中的渲染实例。
     // 默认 null，未赋值则跳过。回调时机统一为 Component.onCompleted 后的下一帧
-    // （Qt.callLater），保证 astNode/astStyle/renderMark 都已就绪。
+    // （Qt.callLater），保证 node/astStyle/renderMark 都已就绪。
     // -----------------------------------------------------------------------
 
     property var documentNodeCallback: null
@@ -691,15 +691,13 @@ Flickable {
             spacing: 8
 
             Repeater {
-                model: root.tree && root.tree.root ? tree.root.children : []
+                model: root.tree ? root.tree : null
 
                 delegate: MarkNodeComponent {
                     id: markDelegate
-                    required property var modelData
                     required property int index
 
                     width: root.width
-                    astNode: modelData
                     renderMark: root
 
                     opacity: root.animate ? 0 : 1
