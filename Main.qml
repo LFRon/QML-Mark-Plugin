@@ -9,6 +9,7 @@ Window {
     width: 1024
     height: 768
     visible: true
+    visibility: Window.Maximized
     title: qsTr("MarkQml - Markdown 渲染器")
 
     // 默认展示一段测试 Markdown，方便初次打开即可看到效果
@@ -99,6 +100,16 @@ Window {
             }
 
             ComboBox {
+                model: [qsTr("动态渲染"), qsTr("全量自适应")]
+                currentIndex: renderMark.fitContent ? 1 : 0
+                Layout.preferredWidth: 150
+
+                onActivated: function(index) {
+                    renderMark.fitContent = index === 1
+                }
+            }
+
+            ComboBox {
                 id: themeSelector
                 Layout.preferredWidth: 160
                 model: [
@@ -179,11 +190,31 @@ Window {
 
             color: renderMark.bgColor
 
-            RenderMark {
-                id: renderMark
+            Flickable {
+                id: renderViewport
                 anchors.fill: parent
-                anchors.margins: 16
-                markdown: mainWindow.markdownText
+                clip: true
+                interactive: renderMark.fitContent
+                contentWidth: renderMark.fitContent
+                    ? Math.max(width, renderMark.contentWidth + 32) : width
+                contentHeight: renderMark.fitContent
+                    ? Math.max(height, renderMark.contentHeight + 32) : height
+
+                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.horizontal: ScrollBar {}
+
+                RenderMark {
+                    id: renderMark
+                    x: 16
+                    y: 16
+                    width: Math.max(0, renderViewport.width - 32)
+                    markdown: mainWindow.markdownText
+
+                    Binding on height {
+                        when: !renderMark.fitContent
+                        value: Math.max(0, renderViewport.height - 32)
+                    }
+                }
             }
         }
     }

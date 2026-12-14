@@ -18,5 +18,5 @@ Rectangle {
     color: root.astStyle.thematicBreakStyle.color
     height: root.astStyle.thematicBreakStyle.height
 
-    width: parent && parent.parent ? parent.parent.width : 0
+    width: root.renderMark.width
 }
