@@ -178,6 +178,7 @@ MarkRenderHost {
         MarkBlockView {
             model: root.renderModel
             renderMark: root
+            animate: root.animate
         }
     }
 

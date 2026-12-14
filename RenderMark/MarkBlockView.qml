@@ -9,6 +9,7 @@ ListView {
     id: root
 
     required property MarkRenderHost renderMark
+    property bool animate: true
     readonly property real maxContentWidth: _maxContentWidth
     property real _maxContentWidth: 0
     property int _generation: 0
@@ -28,8 +29,10 @@ ListView {
     delegate: Component {
         MarkNodeComponent {
             property int _delegateGeneration: 0
+            required property int index
 
             renderMark: root.renderMark
+            opacity: root.animate ? 0 : 1
 
             onWidthChanged: {
                 root._recordDelegateWidth(width, _delegateGeneration)
@@ -37,6 +40,19 @@ ListView {
             Component.onCompleted: {
                 _delegateGeneration = root._generation
                 root._recordDelegateWidth(width, _delegateGeneration)
+                if (root.animate)
+                    opacity = 1
+            }
+
+            Behavior on opacity {
+                enabled: root.animate
+                SequentialAnimation {
+                    PauseAnimation { duration: Math.min(index * 40, 600) }
+                    NumberAnimation {
+                        duration: 250
+                        easing.type: Easing.OutQuad
+                    }
+                }
             }
         }
     }
