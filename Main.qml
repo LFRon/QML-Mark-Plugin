@@ -99,6 +99,12 @@ Window {
                 }
             }
 
+            Switch {
+                text: qsTr("过渡动画")
+                checked: renderMark.animate
+                onToggled: renderMark.animate = checked
+            }
+
             ComboBox {
                 model: [qsTr("动态渲染"), qsTr("全量自适应")]
                 currentIndex: renderMark.fitContent ? 1 : 0
