@@ -20,6 +20,7 @@ set(RENDERMARK_QML_FILES
     RenderMark.qml
     MarkRenderHost.qml
     MarkBlockView.qml
+    MarkBlockRepeater.qml
     MarkRowNodeComponent.qml
     MarkColumnNodeComponent.qml
     MarkNodeComponent.qml
