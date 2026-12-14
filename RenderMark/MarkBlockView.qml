@@ -16,6 +16,7 @@ ListView {
     contentWidth: Math.max(root.width, root._maxContentWidth)
     spacing: 8
     clip: true
+    flickableDirection: Flickable.HorizontalAndVerticalFlick
 
     onModelChanged: {
         _resetContentWidth()

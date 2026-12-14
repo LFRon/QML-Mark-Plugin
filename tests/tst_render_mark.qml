@@ -240,6 +240,14 @@ TestCase {
         item.destroy()
     }
 
+    function test_dynamic_long_cjk_paragraph_content_width() {
+        let item = dynamicComponent.createObject(this)
+        item.markdown = "这是一段很长的中文段落，用来验证整段作为一个文本流自动换行。这里继续补充足够多的文字，让它在常见窗口宽度下至少占据三到四行，观察右边界是否稳定、不会被某个行内组件撑出容器。结尾再补一句：换行应当发生在字符之间，而不是把整段截断。"
+
+        tryVerify(function() { return item.contentWidth > item.width })
+        item.destroy()
+    }
+
     function test_fit_content_switch_and_clear() {
         let item = dynamicComponent.createObject(this)
         let paragraphs = []
