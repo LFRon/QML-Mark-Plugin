@@ -64,7 +64,7 @@ MarkRenderHost {
     /** @brief 投影时可展开的透明容器类型 */
     property alias transparentTypes: _renderModel.transparentTypes
 
-    implicitHeight: contentHeight
+    implicitHeight: fitContent ? contentHeight : 0
     height: fitContent ? contentHeight : implicitHeight
     interactive: !fitContent
 
@@ -144,43 +144,40 @@ MarkRenderHost {
         id: contentRectangle
 
         color: root.bgColor
-        width: contentColumn.width
-        height: contentColumn.height
+        width: root.fitContent ? contentLoader.width : root.width
+        height: root.fitContent ? contentLoader.height : root.height
 
-        Column {
-            id: contentColumn
-            width: childrenRect.width
-            height: childrenRect.height
-            spacing: 8
+        Loader {
+            id: contentLoader
 
-            Repeater {
-                model: root.tree ? root.tree : null
+            sourceComponent: root.fitContent ? fullContent : dynamicContent
 
-                delegate: MarkNodeComponent {
-                    id: markDelegate
-                    required property int index
-
-                    renderMark: root
-
-                    opacity: root.animate ? 0 : 1
-
-                    Component.onCompleted: {
-                        if (root.animate)
-                            opacity = 1
-                    }
-
-                    Behavior on opacity {
-                        enabled: root.animate
-                        SequentialAnimation {
-                            PauseAnimation { duration: Math.min(markDelegate.index * 40, 600) }
-                            NumberAnimation {
-                                duration: 250
-                                easing.type: Easing.OutQuad
-                            }
-                        }
-                    }
+            states: State {
+                when: !root.fitContent
+                PropertyChanges {
+                    width: root.width
+                    height: root.height
                 }
             }
+        }
+    }
+
+    Component {
+        id: dynamicContent
+
+        MarkBlockView {
+            model: root.renderModel
+            renderMark: root
+        }
+    }
+
+    Component {
+        id: fullContent
+
+        MarkBlockRepeater {
+            model: root.renderModel
+            renderMark: root
+            animate: root.animate
         }
     }
 
