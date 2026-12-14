@@ -16,7 +16,10 @@ ListView {
     spacing: 8
     clip: true
 
-    onModelChanged: _resetContentWidth()
+    onModelChanged: {
+        _resetContentWidth()
+        Qt.callLater(_refreshDelegateWidths)
+    }
 
     delegate: Component {
         MarkNodeComponent {
@@ -24,27 +27,40 @@ ListView {
 
             renderMark: root.renderMark
 
-            onImplicitWidthChanged: {
-                root._recordDelegateWidth(implicitWidth, _delegateGeneration)
+            onWidthChanged: {
+                root._recordDelegateWidth(width, _delegateGeneration)
             }
             Component.onCompleted: {
                 _delegateGeneration = root._generation
-                root._recordDelegateWidth(implicitWidth, _delegateGeneration)
+                root._recordDelegateWidth(width, _delegateGeneration)
             }
         }
     }
 
     Connections {
-        target: root.model
+        target: root.model || null
 
         function onModelAboutToBeReset() {
             root._resetContentWidth()
+        }
+        function onModelReset() {
+            Qt.callLater(root._refreshDelegateWidths)
         }
     }
 
     function _resetContentWidth() {
         ++_generation
         _maxContentWidth = 0
+    }
+
+    function _refreshDelegateWidths() {
+        for (let i = 0; i < contentItem.children.length; ++i) {
+            let delegate = contentItem.children[i]
+            if (delegate._delegateGeneration === undefined)
+                continue
+            delegate._delegateGeneration = _generation
+            _recordDelegateWidth(delegate.width, _generation)
+        }
     }
 
     function _recordDelegateWidth(width, generation) {
