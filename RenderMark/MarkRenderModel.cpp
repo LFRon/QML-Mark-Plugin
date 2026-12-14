@@ -1,5 +1,8 @@
 #include "MarkRenderModel.h"
 
+#include "MarkRenderProjection.h"
+#include "MarkTree.h"
+
 MarkRenderModel::MarkRenderModel(QObject *parent)
     : QAbstractListModel(parent)
 {
@@ -43,5 +46,41 @@ void MarkRenderModel::appendRow(const MarkNodeRow &row)
     beginInsertRows(QModelIndex(), _rows.size(), _rows.size());
     _rows.append(row);
     endInsertRows();
+    emit countChanged();
+}
+
+MarkTree *MarkRenderModel::tree() const
+{
+    return _tree.data();
+}
+
+void MarkRenderModel::setTree(MarkTree *tree)
+{
+    if (_tree == tree)
+        return;
+
+    if (_tree)
+        disconnect(_tree.data(), nullptr, this, nullptr);
+
+    _tree = tree;
+    if (_tree) {
+        connect(_tree.data(), &QObject::destroyed, this, [this]() {
+            _tree = nullptr;
+            rebuild();
+            emit treeChanged();
+        });
+    }
+
+    rebuild();
+    emit treeChanged();
+}
+
+void MarkRenderModel::rebuild()
+{
+    beginResetModel();
+    _rows.clear();
+    if (_tree)
+        _rows = MarkRenderProjection::project(*_tree, QSet<QString>());
+    endResetModel();
     emit countChanged();
 }

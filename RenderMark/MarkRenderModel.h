@@ -4,8 +4,11 @@
 #include "MarkNodeModel.h"
 
 #include <QAbstractListModel>
+#include <QPointer>
 #include <QVector>
 #include <QtQmlIntegration/qqmlintegration.h>
+
+class MarkTree;
 
 /**
  * @brief 面向视图的有序渲染块列表
@@ -19,6 +22,7 @@ class RENDERMARK_EXPORT MarkRenderModel : public QAbstractListModel
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(MarkTree *tree READ tree WRITE setTree NOTIFY treeChanged)
 
 public:
     enum Role : int {
@@ -40,9 +44,16 @@ public:
     /** @brief 追加渲染行；childModel 的 QObject 父对象保持不变 */
     void appendRow(const MarkNodeRow &row);
 
+    MarkTree *tree() const;
+    void setTree(MarkTree *tree);
+
 signals:
     void countChanged();
+    void treeChanged();
 
 private:
+    void rebuild();
+
     QVector<MarkNodeRow> _rows;
+    QPointer<MarkTree> _tree;
 };
