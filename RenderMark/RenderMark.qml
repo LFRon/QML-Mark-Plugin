@@ -43,15 +43,6 @@ MarkRenderHost {
      */
     property bool animate: true
 
-    /**
-     * @brief Minimum interval between re-parses while markdown is streaming.
-     *
-     * 0 keeps the historical immediate behaviour. Chat clients can set e.g.
-     * 50 to coalesce token updates instead of rebuilding the AST for every
-     * character.
-     */
-    property int parseDelay: 0
-    property bool _parsePending: false
     property bool _loadingSource: false
 
     /** @brief 内置 Markdown 解析器，可直接调用 parse / parseFile / toHtml */
@@ -83,37 +74,10 @@ MarkRenderHost {
         tree: root.tree
     }
 
-    // Coalesce streaming updates when requested; parseDelay 0 stays immediate.
-    Timer {
-        id: parseTimer
-        interval: Math.max(1, root.parseDelay)
-        repeat: true
-        running: root.parseDelay > 0 && root._parsePending
-        onTriggered: {
-            if (!root._parsePending)
-                return
-            root._parsePending = false
-            root.tree = _mark.parse(root.markdown)
-        }
-    }
-
-    // If throttling is turned off while a parse is pending, flush it now so
-    // changing the property cannot strand the previous tree indefinitely.
-    onParseDelayChanged: {
-        if (parseDelay === 0 && _parsePending && markdown !== "") {
-            _parsePending = false
-            tree = _mark.parse(markdown)
-        }
-    }
-
     // 当 markdown 文本变化时自动解析
     onMarkdownChanged: {
         if (markdown === "") {
-            // Clearing the document must not leave the previous tree
-            // visible. Source loading clears markdown only as a first step;
-            // it assigns the parsed file tree immediately afterwards, so do
-            // not treat that internal clear as a user document reset.
-            _parsePending = false
+            // 文件加载会先清空 markdown，再立即给出文件树，此时不属于用户清空文档。
             if (!_loadingSource) {
                 source = ""
                 tree = null
@@ -121,12 +85,7 @@ MarkRenderHost {
             return
         }
         source = ""
-        if (parseDelay > 0) {
-            _parsePending = true
-        } else {
-            _parsePending = false
-            tree = _mark.parse(markdown)
-        }
+        tree = _mark.parse(markdown)
     }
 
     // 当 source 路径变化时自动加载
@@ -135,7 +94,6 @@ MarkRenderHost {
             _loadingSource = true
             markdown = ""
             _loadingSource = false
-            _parsePending = false
             tree = _mark.parseFile(source)
         }
     }
