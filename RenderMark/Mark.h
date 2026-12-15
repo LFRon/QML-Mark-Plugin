@@ -14,7 +14,8 @@
  *
  * 封装 cmark-gfm 库，提供：
  *  1. toHtml() —— 直接输出 HTML 字符串
- *  2. parse() / parseFile() —— 输出 AST 树（MarkTree），供 QML 遍历渲染
+ *  2. documentSource() —— 构造跨平台文档来源
+ *  3. parse() / parseDocument() / parseFile() —— 输出 AST 树（MarkTree），供 QML 遍历渲染
  *
  * 继承 QObject 并注册为 QML 元素，可直接在 QML 中实例化使用。
  */

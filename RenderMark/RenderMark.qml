@@ -22,7 +22,7 @@ MarkRenderHost {
     /** @brief 直接传入 Markdown 文本，设置后自动解析并渲染 */
     property string markdown: ""
 
-    /** @brief 本地文件路径或 file:/// URL，设置后自动加载并渲染 */
+    /** @brief 本地路径、file: URI 或 Android content: URI，设置后自动加载并渲染 */
     property string source: ""
 
     /**
@@ -45,7 +45,7 @@ MarkRenderHost {
 
     property bool _loadingSource: false
 
-    /** @brief 内置 Markdown 解析器，可直接调用 parse / parseFile / toHtml */
+    /** @brief 内置解析器，可构造 DocumentSource 并调用 parse / parseDocument / parseFile / toHtml */
     property alias parser: _mark
 
     /** @brief 当前数据原型的派生渲染模型 */
