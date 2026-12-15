@@ -143,5 +143,75 @@ Item {
             compare(consumer.textAt(0), qsTr("first"))
             compare(consumer.textAt(1), qsTr("second"))
         }
+
+        function test_html_output_includes_gfm_extensions() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+
+            let html = parser.toHtml("~~removed~~\n\n| left | right |\n|:--|--:|\n| a | b |")
+
+            verify(html.indexOf("<del>removed</del>") >= 0)
+            verify(html.indexOf("<table>") >= 0)
+        }
+
+        function test_nested_inline_style_is_inherited() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let tree = parser.parse("# **bold *both***")
+            let texts = tree.findAll("text")
+            let both = null
+            for (let i = 0; i < texts.length; ++i) {
+                if (texts[i].content === "both")
+                    both = texts[i]
+            }
+
+            verify(both !== null)
+            compare(both.bold, true)
+            compare(both.italic, true)
+            compare(both.headingLevel, 1)
+            compare(both.colorKind, "emph")
+            tree.destroy()
+        }
+
+        function test_table_tree_preserves_header_and_alignment() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let tree = parser.parse("| left | center | right |\n|:--|:--:|--:|\n| a | b | c |")
+            let table = tree.findFirst("table")
+            let cells = tree.findAll("table_cell")
+
+            compare(table.columns, 3)
+            compare(table.alignments.length, 3)
+            compare(table.alignments[0], 0)
+            compare(table.alignments[1], 1)
+            compare(table.alignments[2], 2)
+            compare(cells.length, 6)
+            compare(cells[0].isHeader, true)
+            compare(cells[3].isHeader, false)
+            compare(cells[1].alignment, 1)
+            compare(cells[5].alignment, 2)
+            tree.destroy()
+        }
+
+        function test_math_paragraph_exposes_formula() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let tree = parser.parse("$$\nx+y\n$$")
+            let paragraph = tree.findFirst("paragraph")
+
+            compare(paragraph.soleMathFormula, "x+y")
+            tree.destroy()
+        }
+
+        function test_fenced_code_content_is_not_math_protected() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let tree = parser.parse("```\n$$a**b**$$\n```")
+            let codeBlock = tree.findFirst("code_block")
+
+            compare(codeBlock.content, "$$a**b**$$\n")
+            compare(codeBlock.soleMathFormula, "")
+            tree.destroy()
+        }
     }
 }
