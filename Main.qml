@@ -58,13 +58,6 @@ Window {
             return
 
         currentFileUrl = fileUrl
-        // content:// 文档没有可用于解析相对路径的目录，baseUrl 只对本地文件有意义。
-        if (fileString.startsWith("file:")) {
-            var lastSlash = fileString.lastIndexOf("/")
-            renderMark.baseUrl = lastSlash >= 0 ? fileString.substring(0, lastSlash + 1) : ""
-        } else {
-            renderMark.baseUrl = ""
-        }
         renderMark.source = fileString
     }
 
