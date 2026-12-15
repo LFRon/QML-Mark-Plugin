@@ -64,6 +64,8 @@ set(RENDERMARK_SOURCES
     CmarkSession.cpp
     CmarkSession.h
     Mark.cpp
+    MarkMath.cpp
+    MarkMath.h
     MarkNodeModel.cpp
     MarkRenderModel.cpp
     MarkRenderProjection.cpp
