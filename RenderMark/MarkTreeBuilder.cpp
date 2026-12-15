@@ -1,0 +1,306 @@
+#include "MarkTreeBuilder.h"
+#include "MarkNodeModel.h"
+#include "MarkTree.h"
+
+#include <QRegularExpression>
+#include <QVariantList>
+
+#include <cmark-gfm-core-extensions.h>
+#include <cmark-gfm.h>
+
+namespace RenderMark::detail::MarkTreeBuilder {
+namespace {
+
+struct InlineStyle
+{
+    int headingLevel = 0;
+    bool bold = false;
+    bool italic = false;
+    bool strikeout = false;
+    bool underline = false;
+    QString colorKind;
+    bool inList = false;
+    bool listOrdered = false;
+    int listStart = 0;
+    int blockQuoteDepth = 0;
+};
+
+InlineStyle childStyle(const InlineStyle &style, const QString &type, int headingLevel,
+                       bool ordered, int start)
+{
+    InlineStyle next = style;
+    if (type == QStringLiteral("strong")) {
+        next.bold = true;
+        next.colorKind = QStringLiteral("strong");
+    } else if (type == QStringLiteral("emph")) {
+        next.italic = true;
+        next.colorKind = QStringLiteral("emph");
+    } else if (type == QStringLiteral("strikethrough")) {
+        next.strikeout = true;
+        next.colorKind = QStringLiteral("strikethrough");
+    } else if (type == QStringLiteral("link")) {
+        next.underline = true;
+        next.colorKind = QStringLiteral("link");
+    } else if (type == QStringLiteral("code")) {
+        next.colorKind = QStringLiteral("code");
+    }
+
+    if (type == QStringLiteral("heading"))
+        next.headingLevel = headingLevel;
+    if (type == QStringLiteral("list")) {
+        next.inList = true;
+        next.listOrdered = ordered;
+        next.listStart = start;
+    }
+    if (type == QStringLiteral("block_quote"))
+        ++next.blockQuoteDepth;
+    return next;
+}
+
+QString nodeType(cmark_node *node)
+{
+    return QString::fromUtf8(cmark_node_get_type_string(node));
+}
+
+QVariantList readAlignments(cmark_node *node, int columns)
+{
+    QVariantList alignments;
+    uint8_t *aligns = cmark_gfm_extensions_get_table_alignments(node);
+    if (!aligns || columns <= 0)
+        return alignments;
+
+    for (int i = 0; i < columns; ++i) {
+        int alignment = 0;
+        switch (aligns[i]) {
+        case 'c':
+            alignment = 1;
+            break;
+        case 'r':
+            alignment = 2;
+            break;
+        case 'l':
+        default:
+            alignment = 0;
+            break;
+        }
+        alignments.append(alignment);
+    }
+    return alignments;
+}
+
+MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
+                     const QVariantList &inheritedAlignments, bool headerRow,
+                     MarkNodeModel *owner);
+
+MarkNodeModel *buildChildren(cmark_node *node, const InlineStyle &style,
+                             const QVariantList &alignments, bool headerRow,
+                             MarkNodeModel *owner)
+{
+    cmark_node *first = cmark_node_first_child(node);
+    if (!first)
+        return nullptr;
+
+    auto *model = new MarkNodeModel(owner);
+    int index = 0;
+    for (cmark_node *child = first; child; child = cmark_node_next(child), ++index)
+        model->appendRow(buildRow(child, style, index, alignments, headerRow, model));
+    return model;
+}
+
+MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
+                     const QVariantList &inheritedAlignments, bool headerRow,
+                     MarkNodeModel *owner)
+{
+    MarkNodeRow row;
+    const QString type = nodeType(node);
+    row.type = type;
+    row.indexInParent = index;
+    row.bold = style.bold;
+    row.italic = style.italic;
+    row.strikeout = style.strikeout;
+    row.underline = style.underline;
+    row.headingLevel = style.headingLevel;
+    row.colorKind = style.colorKind;
+    row.inList = style.inList;
+    row.listOrdered = style.listOrdered;
+    row.listStart = style.listStart;
+    row.blockQuoteDepth = style.blockQuoteDepth;
+
+    if (type == QStringLiteral("heading"))
+        row.level = cmark_node_get_heading_level(node);
+
+    if (const char *literal = cmark_node_get_literal(node))
+        row.content = QString::fromUtf8(literal);
+
+    if (type == QStringLiteral("code_block")) {
+        const char *info = cmark_node_get_fence_info(node);
+        if (info && info[0] != '\0')
+            row.language = QString::fromUtf8(info);
+    }
+
+    if (type == QStringLiteral("link") || type == QStringLiteral("image")) {
+        const char *url = cmark_node_get_url(node);
+        const char *title = cmark_node_get_title(node);
+        if (url)
+            row.url = QString::fromUtf8(url);
+        if (title && title[0] != '\0')
+            row.title = QString::fromUtf8(title);
+    }
+
+    if (type == QStringLiteral("list")) {
+        row.ordered = cmark_node_get_list_type(node) == CMARK_ORDERED_LIST;
+        row.start = cmark_node_get_list_start(node);
+    }
+
+    if (type == QStringLiteral("tasklist"))
+        row.tasklistChecked = cmark_gfm_extensions_get_tasklist_item_checked(node);
+
+    QVariantList alignments = inheritedAlignments;
+    bool childHeaderRow = false;
+    if (type == QStringLiteral("table")) {
+        row.columns = cmark_gfm_extensions_get_table_columns(node);
+        row.alignments = readAlignments(node, row.columns);
+        alignments = row.alignments;
+    } else if (type == QStringLiteral("table_header")
+               || type == QStringLiteral("table_row")) {
+        row.isHeader = cmark_gfm_extensions_get_table_row_is_header(node) == 1;
+        childHeaderRow = row.isHeader;
+    } else if (type == QStringLiteral("table_cell")) {
+        row.isHeader = headerRow;
+        row.alignment = alignments.value(index).toInt();
+    }
+
+    row.childModel = buildChildren(node, childStyle(style, type, row.level,
+                                                    row.ordered, row.start),
+                                   alignments, childHeaderRow, owner);
+    return row;
+}
+
+QString paragraphText(const MarkNodeRow &row)
+{
+    if (row.type == QStringLiteral("text"))
+        return row.content;
+    if (row.type == QStringLiteral("code"))
+        return QString(QChar(0x0000));
+    if (row.type == QStringLiteral("softbreak") || row.type == QStringLiteral("linebreak"))
+        return QStringLiteral("\n");
+
+    QString out;
+    if (row.childModel) {
+        for (int i = 0; i < row.childModel->count(); ++i) {
+            if (const MarkNodeRow *child = row.childModel->rowAt(i))
+                out += paragraphText(*child);
+        }
+    }
+    return out;
+}
+
+QString stripBlockQuoteMarkers(QString text, int depth)
+{
+    if (depth <= 0)
+        return text;
+
+    QStringList lines = text.split(QLatin1Char('\n'));
+    const QRegularExpression marker(QStringLiteral("^\\s*> ?"));
+    for (QString &line : lines) {
+        for (int level = 0; level < depth; ++level) {
+            const QRegularExpressionMatch match = marker.match(line);
+            if (!match.hasMatch())
+                break;
+            line = line.mid(match.capturedEnd());
+        }
+    }
+    return lines.join(QLatin1Char('\n')).trimmed();
+}
+
+QString soleMathFormula(const MarkNodeRow &row)
+{
+    const QString text = paragraphText(row).trimmed();
+    if (text.contains(QChar(0x0000)))
+        return QString();
+    if (text.size() >= 4 && text.startsWith(QStringLiteral("$$"))
+        && text.endsWith(QStringLiteral("$$"))) {
+        return stripBlockQuoteMarkers(text.mid(2, text.size() - 4).trimmed(),
+                                      row.blockQuoteDepth);
+    }
+    return QString();
+}
+
+QString soleImageUrl(const MarkNodeRow &row)
+{
+    if (!row.childModel)
+        return QString();
+
+    QString url;
+    for (int i = 0; i < row.childModel->count(); ++i) {
+        const MarkNodeRow *child = row.childModel->rowAt(i);
+        if (!child)
+            continue;
+        if (child->type == QStringLiteral("image")) {
+            if (!url.isEmpty())
+                return QString();
+            url = child->url;
+        } else if (child->type == QStringLiteral("text")
+                   && child->content.trimmed().isEmpty()) {
+            continue;
+        } else if (child->type == QStringLiteral("softbreak")) {
+            continue;
+        } else {
+            return QString();
+        }
+    }
+    return url;
+}
+
+void finalizeModel(MarkNodeModel *model)
+{
+    for (int i = 0; i < model->count(); ++i) {
+        MarkNodeRow *row = model->rowAt(i);
+        if (!row)
+            continue;
+
+        if (row->childModel)
+            finalizeModel(row->childModel);
+
+        if (row->type == QStringLiteral("text") || row->type == QStringLiteral("code")
+            || row->type == QStringLiteral("code_block")) {
+            model->setPlainText(i, row->content);
+        } else {
+            QString text;
+            if (row->childModel) {
+                for (int j = 0; j < row->childModel->count(); ++j) {
+                    if (const MarkNodeRow *child = row->childModel->rowAt(j))
+                        text += child->plainText;
+                }
+            }
+            model->setPlainText(i, text);
+        }
+
+        if (row->type == QStringLiteral("paragraph")) {
+            model->setSoleMathFormula(i, soleMathFormula(*row));
+            model->setSoleImageUrl(i, soleImageUrl(*row));
+        }
+    }
+}
+
+} // namespace
+
+void build(cmark_node *document, MarkTree &tree)
+{
+    if (!document)
+        return;
+
+    const InlineStyle rootStyle;
+    int index = 0;
+    for (cmark_node *child = cmark_node_first_child(document); child;
+         child = cmark_node_next(child), ++index) {
+        tree.appendRow(buildRow(child, rootStyle, index, QVariantList(), false, &tree));
+    }
+}
+
+void finalize(MarkTree &tree)
+{
+    finalizeModel(&tree);
+}
+
+} // namespace RenderMark::detail::MarkTreeBuilder
