@@ -43,6 +43,7 @@ private:
 
     std::unique_ptr<cmark_parser, ParserDeleter> _parser;
     std::unique_ptr<cmark_node, NodeDeleter> _document;
+    int _options = 0;
 };
 
 } // namespace RenderMark::detail
