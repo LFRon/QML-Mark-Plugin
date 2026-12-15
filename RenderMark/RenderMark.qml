@@ -90,12 +90,16 @@ MarkRenderHost {
 
     // 当 source 路径变化时自动加载
     onSourceChanged: {
-        if (source !== "") {
-            _loadingSource = true
-            markdown = ""
-            _loadingSource = false
-            tree = _mark.parseFile(source)
+        if (source === "") {
+            baseUrl = ""
+            return
         }
+        _loadingSource = true
+        markdown = ""
+        _loadingSource = false
+        const document = _mark.documentSource(source)
+        baseUrl = document.baseUrl
+        tree = _mark.parseDocument(document)
     }
 
     // Flickable 内容区域
