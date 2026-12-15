@@ -1,4 +1,5 @@
 #include "Mark.h"
+#include "CmarkSession.h"
 #include "MarkNodeModel.h"
 #include "MarkTree.h"
 
@@ -11,29 +12,6 @@
 
 #include <cmark-gfm.h>
 #include <cmark-gfm-core-extensions.h>
-
-/**
- * @brief 为 cmark 解析器附加指定名称的语法扩展
- */
-static void attachSyntaxExtension(cmark_parser *parser, const char *name)
-{
-    cmark_syntax_extension *ext = cmark_find_syntax_extension(name);
-    if (ext) {
-        cmark_parser_attach_syntax_extension(parser, ext);
-    }
-}
-
-/**
- * @brief 为 cmark 解析器附加所有 GFM 核心扩展
- */
-static void setupParser(cmark_parser *parser)
-{
-    attachSyntaxExtension(parser, "table");
-    attachSyntaxExtension(parser, "strikethrough");
-    attachSyntaxExtension(parser, "autolink");
-    attachSyntaxExtension(parser, "tagfilter");
-    attachSyntaxExtension(parser, "tasklist");
-}
 
 namespace {
 
@@ -467,7 +445,6 @@ Mark::Mark(QObject *parent)
     : QObject(parent)
     , _options(CMARK_OPT_DEFAULT)
 {
-    cmark_gfm_core_extensions_ensure_registered();
 }
 
 Mark::~Mark() = default;
@@ -477,29 +454,10 @@ QString Mark::toHtml(const QString &markdown) const
     if (markdown.isEmpty())
         return QString();
 
-    cmark_parser *parser = cmark_parser_new(_options);
-    if (!parser)
+    RenderMark::detail::CmarkSession session(_options);
+    if (!session.parse(markdown))
         return QString();
-
-    setupParser(parser);
-
-    const QByteArray utf8 = markdown.toUtf8();
-    cmark_parser_feed(parser, utf8.constData(), utf8.size());
-    cmark_node *doc = cmark_parser_finish(parser);
-
-    QString result;
-    if (doc) {
-        cmark_mem *mem = cmark_get_default_mem_allocator();
-        cmark_llist *extensions = cmark_parser_get_syntax_extensions(parser);
-        char *html = cmark_render_html(doc, _options, extensions);
-        if (html) {
-            result = QString::fromUtf8(html);
-            mem->free(html);
-        }
-        cmark_node_free(doc);
-    }
-    cmark_parser_free(parser);
-    return result;
+    return session.renderHtml();
 }
 
 MarkTree *Mark::parse(const QString &markdown) const
@@ -511,17 +469,11 @@ MarkTree *Mark::parse(const QString &markdown) const
     QHash<QString, QString> mathReplacements;
     const QString protectedMarkdown = protectMath(markdown, mathReplacements);
 
-    cmark_parser *parser = cmark_parser_new(_options);
-    if (!parser)
+    RenderMark::detail::CmarkSession session(_options);
+    if (!session.parse(protectedMarkdown))
         return tree;
 
-    setupParser(parser);
-
-    const QByteArray utf8 = protectedMarkdown.toUtf8();
-    cmark_parser_feed(parser, utf8.constData(), utf8.size());
-    cmark_node *doc = cmark_parser_finish(parser);
-
-    if (doc) {
+    if (cmark_node *doc = session.document()) {
         const InlineStyle rootStyle;
         int index = 0;
         for (cmark_node *child = cmark_node_first_child(doc); child;
@@ -531,10 +483,8 @@ MarkTree *Mark::parse(const QString &markdown) const
         if (!mathReplacements.isEmpty())
             restoreMathModel(tree, mathReplacements);
         finalizeModel(tree);
-        cmark_node_free(doc);
     }
 
-    cmark_parser_free(parser);
     return tree;
 }
 
