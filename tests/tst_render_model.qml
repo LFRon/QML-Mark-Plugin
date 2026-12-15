@@ -242,5 +242,15 @@ Item {
             verify(document.url.toString().startsWith("file:"))
             verify(document.baseUrl.toString().endsWith("/docs/"))
         }
+
+        function test_parse_document_reads_file_source() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let document = parser.documentSource(Qt.resolvedUrl("fixtures/source.md"))
+            let tree = parser.parseDocument(document)
+
+            verify(tree.count > 0)
+            tree.destroy()
+        }
     }
 }
