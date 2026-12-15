@@ -59,20 +59,18 @@ MarkTree *Mark::parse(const QString &markdown) const
     return tree;
 }
 
-MarkTree *Mark::parseFile(const QString &filePath) const
+MarkTree *Mark::parseDocument(const DocumentSource &source) const
 {
-    // QML 的 FileDialog 交出的是 file: URL；盘符、UNC 与百分号编码
-    // 统一交给 QUrl 处理，避免手工截断在 Windows 上留下前导斜杠。
-    QString localPath = filePath;
-    if (localPath.startsWith(QStringLiteral("file:"), Qt::CaseInsensitive)) {
-        const QString urlPath = QUrl(localPath).toLocalFile();
-        if (!urlPath.isEmpty())
-            localPath = urlPath;
+    QString location = source.url.toString();
+    if (source.url.scheme().compare(QStringLiteral("file"), Qt::CaseInsensitive) == 0) {
+        const QString localPath = source.url.toLocalFile();
+        if (!localPath.isEmpty())
+            location = localPath;
     }
 
-    QFile file(localPath);
+    QFile file(location);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "Failed to open file:" << localPath;
+        qWarning() << "Failed to open file:" << location;
         return new MarkTree();
     }
 
@@ -82,6 +80,11 @@ MarkTree *Mark::parseFile(const QString &filePath) const
     file.close();
 
     return parse(content);
+}
+
+MarkTree *Mark::parseFile(const QString &filePath) const
+{
+    return parseDocument(DocumentSource::fromUserInput(filePath));
 }
 
 void Mark::setOptions(int options)
