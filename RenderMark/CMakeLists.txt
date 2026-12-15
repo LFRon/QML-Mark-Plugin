@@ -70,6 +70,8 @@ set(RENDERMARK_SOURCES
     MarkRenderModel.cpp
     MarkRenderProjection.cpp
     MarkTree.cpp
+    MarkTreeBuilder.cpp
+    MarkTreeBuilder.h
     MathTextItem.cpp
 )
 
