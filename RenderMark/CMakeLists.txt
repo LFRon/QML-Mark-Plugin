@@ -61,6 +61,8 @@ set(RENDERMARK_HEADERS
 )
 
 set(RENDERMARK_SOURCES
+    CmarkSession.cpp
+    CmarkSession.h
     Mark.cpp
     MarkNodeModel.cpp
     MarkRenderModel.cpp
