@@ -52,6 +52,7 @@ set(RENDERMARK_QML_FILES
 )
 
 set(RENDERMARK_HEADERS
+    DocumentSource.h
     Mark.h
     MarkNodeModel.h
     MarkRenderModel.h
@@ -63,6 +64,7 @@ set(RENDERMARK_HEADERS
 set(RENDERMARK_SOURCES
     CmarkSession.cpp
     CmarkSession.h
+    DocumentSource.cpp
     Mark.cpp
     MarkMath.cpp
     MarkMath.h

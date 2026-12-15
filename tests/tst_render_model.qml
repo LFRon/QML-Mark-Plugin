@@ -213,5 +213,34 @@ Item {
             compare(codeBlock.soleMathFormula, "")
             tree.destroy()
         }
+
+        function test_document_source_file_url_has_resource_base() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let fileUrl = Qt.resolvedUrl("fixtures/source.md")
+            let document = parser.documentSource(fileUrl)
+
+            compare(document.url.toString(), fileUrl.toString())
+            compare(document.baseUrl.toString(), Qt.resolvedUrl("fixtures/").toString())
+        }
+
+        function test_document_source_content_uri_preserves_identity() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let contentUri = "content://documents.example/document/42"
+            let document = parser.documentSource(contentUri)
+
+            compare(document.url.toString(), contentUri)
+            compare(document.baseUrl.toString(), "")
+        }
+
+        function test_document_source_windows_path_becomes_file_url() {
+            let parser = createTemporaryObject(parserComponent, root)
+            verify(!!parser, "Component exists")
+            let document = parser.documentSource("C:/docs/demo.md")
+
+            verify(document.url.toString().startsWith("file:"))
+            verify(document.baseUrl.toString().endsWith("/docs/"))
+        }
     }
 }

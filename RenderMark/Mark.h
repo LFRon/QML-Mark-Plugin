@@ -2,11 +2,12 @@
 
 #include "rendermark_export.h"
 
+#include "DocumentSource.h"
+#include "MarkTree.h"
+
 #include <QObject>
 #include <QQmlEngine>
 #include <QString>
-
-#include "MarkTree.h"
 
 /**
  * @brief Markdown 解析器主类
@@ -38,6 +39,13 @@ public:
      * @return AST 树（根节点 type 为 "document"）
      */
     Q_INVOKABLE MarkTree *parse(const QString &markdown) const;
+
+    /**
+     * @brief 构造跨平台文档来源
+     * @param url file:、content: URI 或普通本地路径
+     * @return 包含文档身份与可选相对资源基准的值对象
+     */
+    Q_INVOKABLE DocumentSource documentSource(const QUrl &url) const;
 
     /**
      * @brief 从本地文件读取 Markdown 并解析为 AST

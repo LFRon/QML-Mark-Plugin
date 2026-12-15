@@ -30,6 +30,11 @@ QString Mark::toHtml(const QString &markdown) const
     return session.renderHtml();
 }
 
+DocumentSource Mark::documentSource(const QUrl &url) const
+{
+    return DocumentSource::fromUserInput(url.toString());
+}
+
 MarkTree *Mark::parse(const QString &markdown) const
 {
     MarkTree *tree = new MarkTree();
