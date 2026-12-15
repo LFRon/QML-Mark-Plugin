@@ -48,6 +48,13 @@ public:
     Q_INVOKABLE DocumentSource documentSource(const QUrl &url) const;
 
     /**
+     * @brief 读取统一文档来源并解析为 AST
+     * @param source 由 file:、content: URI 或普通本地路径构造的文档来源
+     * @return AST 树；若读取失败则返回空树
+     */
+    Q_INVOKABLE MarkTree *parseDocument(const DocumentSource &source) const;
+
+    /**
      * @brief 从本地文件读取 Markdown 并解析为 AST
      * @param filePath 本地路径或 file: URL（盘符、UNC、百分号编码按平台解析）
      * @return AST 树；若文件打开失败则返回空树
