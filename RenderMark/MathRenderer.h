@@ -55,8 +55,16 @@ RENDERMARK_EXPORT QString expandDocumentMacros(const QString &latex,
  */
 RENDERMARK_EXPORT QString normalizeLatex(const QString &latex);
 
+/**
+ * @brief Convert a MathML <math> element to a LaTeX formula.
+ *
+ * The parser is bounded and does not resolve external entities or resources.
+ * Returns an empty string for unsupported, malformed or oversized input.
+ */
+RENDERMARK_EXPORT QString mathMlToLatex(const QString &xml);
+
 RENDERMARK_EXPORT QImage renderFormula(const QString &latex, int fontSize, const QColor &color,
                                        int padding, qreal dpr, QSizeF *logicalSize = nullptr,
-                                       QString *error = nullptr);
+                                       QString *error = nullptr, bool displayStyle = true);
 
 } // namespace MathRenderer

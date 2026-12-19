@@ -14,9 +14,11 @@ that matter for a chat surface rather than the HTML output of a browser:
   footnote definitions and style margins;
 - `tst_render_cjk.qml` — CJK strong/emphasis and non-regression cases for the
   CJK-friendly cmark-gfm fork;
-- `tst_render_math.qml` — `$$...$$` and `\[...\]` block formulas, LaTeX
-  escape preservation, and code/link protection. With JKQTMathText disabled
-  the same suite verifies the text fallback;
+- `tst_render_math.qml` — `$$...$$` and `\[...\]` block formulas, MathML
+  `<math>` blocks, MathJax compatibility (logical operators, extensible
+  arrows, scoped colors, macros), LaTeX escape preservation, and code/link
+  protection. With JKQTMathText disabled the same suite verifies the text
+  fallback;
 - `tst_render_model.qml` — parser options, footnotes, inline math rows,
   render-block projection from the data model, transparent container
   expansion, source-tree preservation, and model switching / tree destruction;

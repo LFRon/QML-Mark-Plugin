@@ -247,6 +247,51 @@ TestCase {
         item.destroy()
     }
 
+    function test_mathml_block_converts_to_formula() {
+        var markdown = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\">\n"
+            + "  <mrow>\n"
+            + "    <mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo>\n"
+            + "    <msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup>\n"
+            + "    <msup><mi>e</mi><mrow><mo>−</mo><mi>x</mi></mrow></msup>\n"
+            + "    <mi>d</mi><mi>x</mi>\n"
+            + "  </mrow>\n"
+            + "</math>"
+        var item = render(markdown)
+        var blocks = item.tree.findAll("math_block")
+        compare(blocks.length, 1)
+        verify(blocks[0].content.indexOf("\\int") >= 0)
+        var found = []
+        findMath(item, found)
+        verify(found.length > 0)
+        verify(found[0].error === "")
+        verify(found[0].implicitWidth > 0)
+        verify(found[0].implicitHeight > 0)
+        item.destroy()
+    }
+
+    function test_logical_symbols_arrows_colors_and_mathml_safety() {
+        var item = render(
+            "\\[ \\neg(P\\land Q) \\equiv \\neg P \\lor \\neg Q \\]\n\n"
+            + "\\[ A \\xrightarrow{f} B \\]\n\n"
+            + "\\[ \\color{red}{x} + \\color{blue}{y} = \\color{purple}{z}, q \\]\n\n"
+            + "<math xmlns=\"http://www.w3.org/1998/Math/MathML\">\n"
+            + "<mfrac><mrow><mi>a</mi></mrow><mrow><mi>b</mi></mrow></mfrac>\n"
+            + "</math>\n")
+        var found = []
+        findMath(item, found)
+        compare(found.length, 4)
+        for (var i = 0; i < found.length; ++i) {
+            verify(found[i].error === "")
+            verify(found[i].implicitWidth > 0)
+            verify(found[i].implicitHeight > 0)
+        }
+        item.destroy()
+
+        var hostile = render("<math><!DOCTYPE x [<!ENTITY e \"boom\">]><mi>&e;</mi></math>")
+        compare(hostile.tree.findAll("math_block").length, 0)
+        hostile.destroy()
+    }
+
     function test_invalid_environment_falls_back_and_continues() {
         var item = render("\\[\n\\begin{unknown-env}\n x +\n\\end{unknown-env}\n\\]\n\nAfter formula")
         var found = []

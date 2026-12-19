@@ -716,7 +716,8 @@ QString MarkdownInlineRenderer::renderMath(const MarkNodeRow &node, RenderContex
     const QColor color = QColor(colorName).isValid() ? QColor(colorName)
                                                      : QColor(QStringLiteral("#1a1a2e"));
     const QString cacheKey = formula + QLatin1Char('|') + QString::number(fontSize)
-        + QLatin1Char('|') + color.name(QColor::HexArgb);
+        + QLatin1Char('|') + color.name(QColor::HexArgb)
+        + QLatin1String("|inline");
     const QString key = resourceKey(QStringLiteral("markdown-math://formula/"), cacheKey);
 
     auto &cache = resourceImageCache();
@@ -725,7 +726,8 @@ QString MarkdownInlineRenderer::renderMath(const MarkNodeRow &node, RenderContex
         image = *cached;
     else {
         QString error;
-        image = MathRenderer::renderFormula(formula, fontSize, color, 2, 1.0, nullptr, &error);
+        image = MathRenderer::renderFormula(formula, fontSize, color, 2, 1.0, nullptr,
+                                            &error, false);
         if (!image.isNull())
             insertCachedResource(key, image);
     }

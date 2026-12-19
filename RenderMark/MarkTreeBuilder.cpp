@@ -1,6 +1,7 @@
 #include "MarkTreeBuilder.h"
 #include "MarkNodeModel.h"
 #include "MarkTree.h"
+#include "MathRenderer.h"
 
 #include <QHash>
 #include <QList>
@@ -169,6 +170,16 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
                 row.soleMathFormula = row.content;
             } else {
                 row.language = infoString;
+            }
+        }
+    } else if (type == QStringLiteral("html_block")) {
+        const QString trimmed = row.content.trimmed();
+        if (trimmed.startsWith(QStringLiteral("<math"), Qt::CaseInsensitive)) {
+            const QString latex = MathRenderer::mathMlToLatex(trimmed);
+            if (!latex.isEmpty()) {
+                row.type = QStringLiteral("math_block");
+                row.content = latex;
+                row.soleMathFormula = latex;
             }
         }
     }

@@ -20,13 +20,17 @@ Item {
     readonly property var astStyle: renderMark.style
     readonly property real topMargin: astStyle.mathBlockStyle.topMargin
     readonly property real bottomMargin: astStyle.mathBlockStyle.bottomMargin
+    readonly property bool centered: renderMark !== null
+        && root.node.blockQuoteDepth === 0 && !root.node.inList
 
-    width: mathItem.width
+    width: root.centered ? Math.max(mathItem.implicitWidth, renderMark.width)
+                         : mathItem.width
     implicitHeight: topMargin + mathItem.height + bottomMargin
     height: implicitHeight
 
     MathTextItem {
         id: mathItem
+        x: root.centered ? Math.max(0, (root.width - implicitWidth) / 2) : 0
         y: root.topMargin
         latex: root.formula
         fontSize: Math.round(root.astStyle.baseFontSize * 1.25)
