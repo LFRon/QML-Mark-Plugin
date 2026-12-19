@@ -2,7 +2,7 @@
 
 include(CMakeFindDependencyMacro)
 
-find_dependency(Qt6 COMPONENTS Quick)
+find_dependency(Qt6 COMPONENTS Quick Network)
 if(@RENDERMARK_ENABLE_MATH_TEXT@)
     if(NOT JKQTMathText6_DIR)
         find_path(RENDERMARK_JKQT_MATH_TEXT_CONFIG_DIR
@@ -89,7 +89,7 @@ if(NOT TARGET RenderMark::RenderMark)
     endif()
     set_target_properties(RenderMark::RenderMark PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/include/RenderMark"
-        INTERFACE_LINK_LIBRARIES "Qt6::Quick;cmark-gfm;cmark-gfm-extensions;@RENDERMARK_MATH_TEXT_DEP@"
+        INTERFACE_LINK_LIBRARIES "Qt6::Quick;Qt6::Network;cmark-gfm;cmark-gfm-extensions;@RENDERMARK_MATH_TEXT_DEP@"
     )
 endif()
 
