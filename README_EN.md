@@ -11,8 +11,10 @@ A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a la
 - **Pure QML rendering** — no embedded browser, low memory and startup cost
 - **Data model → render model** — `MarkTree` keeps the complete layered structure; `MarkRenderModel` projects it into an ordered block list that views can traverse linearly, decoupling views from the AST shape
 - **Dual render views** — dynamic rendering (`MarkBlockView`) lazily creates visible blocks and owns scrolling; full rendering (`MarkBlockRepeater`) creates every block and sizes to content; both share one render model and node dispatch
-- **GFM extensions** — tables, strikethrough, task lists, autolinks
-- **Block math (optional)** — `$$...$$` and `\[...\]` typeset natively by JKQTMathText, with a plain-text fallback; inline `$...$` stays literal text
+- **GFM extensions** — tables, strikethrough, task lists, autolinks, and footnotes (enabled by default, numbered in reference order with clickable jumps)
+- **Math (optional)** — block `$$...$$` / `\[...\]` and inline `$...$` / `\(...\)` typeset natively by JKQTMathText, with a plain-text fallback; code spans and currency are not misdetected
+- **Inline rich-text layer** — C++ `MarkdownInlineRenderer` handles inline nodes, inline images (local / `data:` / remote resources), footnote superscripts and formulas while keeping node callbacks and `inlineHooks`
+- **HTML policy** — `htmlPolicy` supports escaped text (default), a sanitized safe subset and raw rich text; HTML blocks are never silently dropped
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
 - **Six themes** — Daylight / Midnight / Glacier / Caramel / Forest / Neon, switched at runtime
 - **Component overrides** — replace any node renderer through `nodeSources`
@@ -27,8 +29,8 @@ A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a la
 |---|---|---|
 | Qt 6.8+ | local install | Quick module required |
 | CMake 3.16+ | local install | |
-| vcpkg | local instance | auto-detected, see below |
-| cmark-gfm | vcpkg manifest feature | in-repo CJK fork by default, upstream selectable |
+| vcpkg | local instance (recommended on Windows) | auto-detected, see below; GNU/Linux can use system packages or `CMARK_GFM_ROOT` |
+| cmark-gfm | vcpkg manifest feature / system dev package | in-repo CJK fork by default, upstream selectable |
 | JKQTMathText | vcpkg manifest feature | in-repo overlay port, built against local / Android Qt |
 
 ### Build
@@ -41,6 +43,23 @@ cmake --build build
 In Qt Creator, just open the project and configure a kit. `CMakeLists.txt` includes the vcpkg toolchain itself, so neither the command line nor the IDE needs `CMAKE_TOOLCHAIN_FILE`. Qt Creator's own vcpkg auto-setup is disabled via `QT_CREATOR_SKIP_VCPKG_SETUP`: it copies `ANDROID_NDK_HOME` verbatim into the generated toolchain, and a backslash path makes CMake fail on an invalid escape.
 
 vcpkg instances are probed in order: `C:/Qt/Tools/vcpkg` → `$ENV{VCPKG_ROOT}` → `C:/vcpkg` → in-tree `vcpkg/` and `3rdparty/vcpkg/`. If none is found, system packages are used.
+
+### GNU/Linux (GCC / Clang)
+
+GNU/Linux does not require vcpkg: when no CMake CONFIG package for `cmark-gfm` is available, the build falls back to pkg-config / `find_path + find_library`, or accepts `CMARK_GFM_ROOT` as an install prefix. Installation also bundles the cmark-gfm runtime libraries into `lib/` (or the distro's `lib64/`).
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMARK_GFM_ROOT=/path/to/cmark-gfm-cjk/prefix
+cmake --build build
+ctest --test-dir build --output-on-failure
+
+# LLVM/Clang is supported as well
+CC=clang CXX=clang++ cmake -S . -B build-clang -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMARK_GFM_ROOT=/path/to/cmark-gfm-cjk/prefix
+```
+
+Without a CMake CONFIG package, install the system `cmark-gfm` development package (headers + `libcmark-gfm` / `libcmark-gfm-extensions`) or build/install the CJK fork into a prefix.
 
 ### Dependency switches
 
@@ -180,6 +199,12 @@ RenderMark {
 | `parser` | built-in parser: `parse()` / `parseFile()` / `toHtml()`; `parse()` returns the model tree |
 | `style` | style object (`QtObject`), theme changes apply live |
 | `baseFontSize` / `bgColor` | base font size / background color |
+| `footnotes` | parse GFM footnotes (default `true`) |
+| `smartPunctuation` / `hardBreaks` / `validateUtf8` | cmark parser options, off by default |
+| `preserveSoftBreaks` | render soft line breaks as visible breaks (default `false`, rendered as a space) |
+| `htmlPolicy` | `htmlPolicyEscape` (default) / `htmlPolicySafeSubset` / `htmlPolicyRaw` |
+| `inlineHooks` | inline node hooks: `{ type: function(node, defaultHtml) => html }` |
+| `openLinksExternally` | open safe links with the system browser by default (`true`) |
 | `fitContent` | `false` (default) uses the dynamic block view with lazy creation and owned scrolling; `true` uses the full block view sized to content, handing scrolling to the outer container |
 | `animate` | per-block fade-in shared by both views; turn off for token streaming |
 
@@ -206,7 +231,22 @@ Component.onCompleted: {
 
 A custom file follows the same contract: declare `required property markNodeRow node` and `required property MarkRenderHost renderMark`. `node` is a value-type copy of the model row (the QML mapping of C++ `MarkNodeRow`, fields named after the roles); `renderMark` is the render host `MarkRenderHost`, exposing `style`, `nodeSources`, `baseUrl` and the link-safety policy. Relative paths resolve against the `MarkNodeComponent.qml` directory; use absolute URLs for files outside this module. Overrides only affect nodes created afterwards — reassign `markdown` / `tree` to rebuild what is already on screen.
 
-Replaceable keys are cmark type strings: `document`, `paragraph`, `heading`, `text`, `link`, `image`, `list`, `item`, `tasklist`, `code_block`, `code`, `block_quote`, `thematic_break`, `table`, `table_header`, `table_row`, `table_cell`, `strong`, `emph`, `strikethrough`, `html_block`, `html_inline`, `footnote_definition`, `footnote_reference`, `softbreak`, `linebreak`, `unknown`.
+Replaceable keys are cmark type strings: `document`, `paragraph`, `heading`, `text`, `link`, `image`, `list`, `item`, `tasklist`, `code_block`, `code`, `block_quote`, `thematic_break`, `table`, `table_header`, `table_row`, `table_cell`, `strong`, `emph`, `strikethrough`, `html_block`, `html_inline`, `footnote_definition`, `footnote_reference`, `softbreak`, `linebreak`, `math_inline`, `unknown`.
+
+### Node callbacks and interaction signals
+
+`RenderMark` (via `MarkRenderHost`) provides block and inline node callbacks again: block callbacks receive the rendered item and inline callbacks receive a `markNodeRow` value, for example `paragraphNodeCallback`, `linkNodeCallback`, `tableCellNodeCallback` and `footnoteDefinitionNodeCallback`. Inline nodes also support `inlineHooks` returning custom HTML fragments.
+
+```qml
+RenderMark {
+    onLinkActivated: function(node, url) { /* custom handler */ }
+    onImageClicked: function(node, url) { }
+    onFootnoteActivated: function(index, node) { }
+    onTasklistToggled: function(node, checked) { }
+}
+```
+
+`linkActivated(node, url)`, `imageClicked(node, url)`, `footnoteActivated(index, node)` and `tasklistToggled(node, checked)` are the interaction signals; safe links are still opened externally by default, and `openLinksExternally: false` lets the host take full control.
 
 ## Rendering Architecture
 
@@ -277,11 +317,17 @@ MarkQml/
 ## Tests
 
 ```bash
+ctest --test-dir build --output-on-failure
+```
+
+When `qmltestrunner` is found, CTest registers the whole QML regression suite automatically; it can also be invoked manually:
+
+```bash
 qmltestrunner -input tests/tst_render_mark.qml \
   -import build -import build/RenderMark
 ```
 
-Five suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML escaping, link safety and mode switching), `tst_render_cjk` (CJK emphasis rules), `tst_render_math` (block formulas and fallback), `tst_render_model` (block projection, transparent containers, model switching and destruction), and `tst_render_block_view` (dynamic view lazy creation, scrolling, content width and CJK panning). See `tests/README.md` for details.
+Seven suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML escaping, link safety and mode switching), `tst_render_inline` (inline image resources, inline math, footnote references, hooks/callbacks and HTML policy), `tst_render_blocks` (HTML blocks, list delimiters/nested glyphs, ordered task lists, table cell callbacks/wrapping, footnote definitions and style margins), `tst_render_cjk` (CJK emphasis rules), `tst_render_math` (block formulas and fallback), `tst_render_model` (parser options, footnotes, inline math rows, block projection, transparent containers, model switching and destruction), and `tst_render_block_view` (dynamic view lazy creation, scrolling, content width and CJK panning). See `tests/README.md` for details.
 
 ## 2.0 API Changes
 
@@ -289,7 +335,7 @@ Five suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML es
 - `MarkTree.root` and `MarkNode.children` are removed: child nodes use `childModel` (`count` + `at(row)`)
 - `item.astNode` → `item.node`: node components receive a `markNodeRow` value-type copy
 - `plainText()` → the `plainText` role; `isXxx()` methods become `node.type` comparisons
-- The `MarkOutline` component, `scrollToHeading()`, the `treeReady` signal and the per-node callback mechanism are removed
+- The `MarkOutline` component, `scrollToHeading()` and the `treeReady` signal are removed; node callbacks are provided again on `MarkRenderHost` (block callbacks receive items, inline callbacks receive `markNodeRow`)
 - `MarkTree.depthOf/contains/removeNode/replaceNode` are removed; `flatten/findAll` return `markNodeRow` lists and `findFirst` returns a single value type (empty `type` when not found)
 - Node component properties are typed: `node` as `markNodeRow`, `renderMark` as `MarkRenderHost`; `RenderMark` derives from `MarkRenderHost`
 - New inherited-state roles: `bold`, `italic`, `strikeout`, `underline`, `headingLevel`, `colorKind`, `indexInParent`, `listOrdered`, `listStart`, `blockQuoteDepth`

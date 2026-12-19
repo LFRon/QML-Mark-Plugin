@@ -11,8 +11,10 @@
 - **纯 QML 渲染** — 无内嵌浏览器，内存与启动开销都小
 - **数据模型 → 渲染模型** — `MarkTree` 保留完整分层结构；`MarkRenderModel` 将其投影为视图可直接遍历的有序块列表，视图与 AST 结构解耦
 - **双渲染视图** — 动态渲染 `MarkBlockView` 按可见区域惰性创建块并自管滚动；全量渲染 `MarkBlockRepeater` 一次创建全部块、尺寸随内容；两者共享同一份渲染模型与节点分发
-- **GFM 扩展** — 表格、删除线、任务列表、自动链接
-- **块级数学公式（可选）** — `$$...$$` 与 `\[...\]` 由 JKQTMathText 原生排版，缺失时回退纯文本；行内 `$...$` 保持文本
+- **GFM 扩展** — 表格、删除线、任务列表、自动链接、脚注（默认开启，可按引用顺序编号并点击跳转）
+- **数学公式（可选）** — 块级 `$$...$$` / `\[...\]` 与行内 `$...$` / `\(...\)` 由 JKQTMathText 原生排版，缺失时回退纯文本；代码块与货币符号不会被误判
+- **行内富文本渲染层** — C++ `MarkdownInlineRenderer` 统一处理行内节点、行内图片（本地 / `data:` / 远程资源注入）、脚注上标和行内公式，并保留节点回调与 `inlineHooks`
+- **HTML 安全策略** — `htmlPolicy` 支持转义显示（默认）、白名单安全子集与原始富文本；默认不执行也不丢弃 HTML 块
 - **CJK 友好解析（默认）** — 使用修正 emphasis/strikethrough flanking 规则的 cmark-gfm fork
 - **6 套主题** — Daylight / Midnight / Glacier / Caramel / Forest / Neon，运行时切换即时生效
 - **节点组件替换** — 通过 `nodeSources` 替换任意节点的渲染组件
@@ -27,8 +29,8 @@
 |---|---|---|
 | Qt 6.8+ | 本机安装 | 需要 Quick 模块 |
 | CMake 3.16+ | 本机安装 | |
-| vcpkg | 本机实例 | 自动探测，见下文 |
-| cmark-gfm | vcpkg manifest feature | 默认取仓库内 CJK fork，可切上游 |
+| vcpkg | 本机实例（Windows 推荐） | 自动探测，见下文；GNU/Linux 可直接使用系统包或 `CMARK_GFM_ROOT` |
+| cmark-gfm | vcpkg manifest feature / 系统开发包 | 默认取仓库内 CJK fork，可切上游 |
 | JKQTMathText | vcpkg manifest feature | 仓库内 overlay port，用本机 / Android Qt 编译 |
 
 ### 构建
@@ -41,6 +43,23 @@ cmake --build build
 Qt Creator 里直接打开项目、选 kit 配置即可。`CMakeLists.txt` 会自己 `include` vcpkg 工具链，命令行和 IDE 都不必再传 `CMAKE_TOOLCHAIN_FILE`；Qt Creator 自带的 vcpkg 自动配置被 `QT_CREATOR_SKIP_VCPKG_SETUP` 跳过——它会把 `ANDROID_NDK_HOME` 原样写进生成的 toolchain，反斜杠路径会让 CMake 报非法转义。
 
 vcpkg 实例按顺序探测：`C:/Qt/Tools/vcpkg` → `$ENV{VCPKG_ROOT}` → `C:/vcpkg` → 源码树内 `vcpkg/`、`3rdparty/vcpkg/`。都找不到时退回系统已安装的包。
+
+### GNU/Linux（GCC / Clang）
+
+GNU/Linux 不要求 vcpkg：没有 `cmark-gfm` 的 CMake CONFIG 包时，构建脚本会回退到 pkg-config / `find_path + find_library`，也可以直接指定 `CMARK_GFM_ROOT` 前缀。安装步骤会把 cmark-gfm 运行库一并装入 `lib/`（或发行版 `lib64/`）。
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMARK_GFM_ROOT=/path/to/cmark-gfm-cjk/prefix
+cmake --build build
+ctest --test-dir build --output-on-failure
+
+# LLVM/Clang 同样支持
+CC=clang CXX=clang++ cmake -S . -B build-clang -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMARK_GFM_ROOT=/path/to/cmark-gfm-cjk/prefix
+```
+
+没有 CMake CONFIG 包时，需先安装系统 `cmark-gfm` 开发包（头文件 + `libcmark-gfm` / `libcmark-gfm-extensions`）或自行构建 CJK fork 并安装到某个前缀。
 
 ### 依赖开关
 
@@ -180,6 +199,12 @@ RenderMark {
 | `parser` | 内置解析器：`parse()` / `parseFile()` / `toHtml()`，`parse()` 返回模型树 |
 | `style` | 样式对象（`QtObject`），主题切换即时生效 |
 | `baseFontSize` / `bgColor` | 基础字号 / 背景色 |
+| `footnotes` | 是否解析 GFM 脚注（默认 `true`） |
+| `smartPunctuation` / `hardBreaks` / `validateUtf8` | cmark 解析选项，默认关闭 |
+| `preserveSoftBreaks` | 软换行是否显示为可见换行（默认 `false`，按空格处理） |
+| `htmlPolicy` | `htmlPolicyEscape`（默认）/ `htmlPolicySafeSubset` / `htmlPolicyRaw` |
+| `inlineHooks` | 行内节点钩子：`{ type: function(node, defaultHtml) => html }` |
+| `openLinksExternally` | 点击安全链接时是否默认交给系统浏览器（默认 `true`） |
 | `fitContent` | `false`（默认）走动态块视图，按可见区域创建并自管滚动；`true` 走全量块视图，高度跟随内容、滚动交给外层 |
 | `animate` | 块淡入动画，动态与全量视图统一；流式输出时可关 |
 
@@ -206,7 +231,22 @@ Component.onCompleted: {
 
 自定义文件与内置组件遵循同一约定：声明 `required property markNodeRow node` 与 `required property MarkRenderHost renderMark`。`node` 是模型行的值类型副本（C++ `MarkNodeRow` 的 QML 映射，字段与 role 同名），`renderMark` 是渲染宿主 `MarkRenderHost`，提供 `style`、`nodeSources`、`baseUrl` 与链接安全策略。相对路径以 `MarkNodeComponent.qml` 所在目录为基准，外部工程建议写绝对 URL；改动只影响之后创建的节点，已在屏的内容需重设 `markdown` / `tree` 才会重建。
 
-可替换键为 cmark 类型字符串：`document`、`paragraph`、`heading`、`text`、`link`、`image`、`list`、`item`、`tasklist`、`code_block`、`code`、`block_quote`、`thematic_break`、`table`、`table_header`、`table_row`、`table_cell`、`strong`、`emph`、`strikethrough`、`html_block`、`html_inline`、`footnote_definition`、`footnote_reference`、`softbreak`、`linebreak`、`unknown`。
+可替换键为 cmark 类型字符串：`document`、`paragraph`、`heading`、`text`、`link`、`image`、`list`、`item`、`tasklist`、`code_block`、`code`、`block_quote`、`thematic_break`、`table`、`table_header`、`table_row`、`table_cell`、`strong`、`emph`、`strikethrough`、`html_block`、`html_inline`、`footnote_definition`、`footnote_reference`、`softbreak`、`linebreak`、`math_inline`、`unknown`。
+
+### 节点回调与交互信号
+
+`RenderMark`（继承 `MarkRenderHost`）重新提供块级/行内节点回调：块级回调接收渲染 item，行内回调接收 `markNodeRow` 值对象；例如 `paragraphNodeCallback`、`linkNodeCallback`、`tableCellNodeCallback`、`footnoteDefinitionNodeCallback`。行内节点还支持 `inlineHooks` 返回自定义 HTML 片段。
+
+```qml
+RenderMark {
+    onLinkActivated: function(node, url) { /* 自定义打开逻辑 */ }
+    onImageClicked: function(node, url) { }
+    onFootnoteActivated: function(index, node) { }
+    onTasklistToggled: function(node, checked) { }
+}
+```
+
+`linkActivated(node, url)`、`imageClicked(node, url)`、`footnoteActivated(index, node)` 与 `tasklistToggled(node, checked)` 为新增交互信号；默认安全链接仍会交给系统浏览器，设置 `openLinksExternally: false` 可完全自行接管。
 
 ## 渲染架构
 
@@ -277,11 +317,17 @@ MarkQml/
 ## 测试
 
 ```bash
+ctest --test-dir build --output-on-failure
+```
+
+CTest 在找到 `qmltestrunner` 时自动注册全部 QML 回归测试；也可以手动执行：
+
+```bash
 qmltestrunner -input tests/tst_render_mark.qml \
   -import build -import build/RenderMark
 ```
 
-五套用例：`tst_render_mark`（布局、表格、任务列表、代码块、HTML 转义、链接安全与模式切换）、`tst_render_cjk`（CJK 强调规则）、`tst_render_math`（块级公式与回退）、`tst_render_model`（块投影、透明容器展开、模型切换与销毁）、`tst_render_block_view`（动态视图懒创建、滚动、内容宽度与 CJK 横向拖动）。运行细节见 `tests/README.md`。
+七套用例：`tst_render_mark`（布局、表格、任务列表、代码块、HTML 转义、链接安全与模式切换）、`tst_render_inline`（行内图片资源、行内公式、脚注引用、hooks/回调与 HTML 策略）、`tst_render_blocks`（HTML 块、列表分隔符与嵌套符号、有序任务列表、表格单元格回调/换行、脚注定义与样式边距）、`tst_render_cjk`（CJK 强调规则）、`tst_render_math`（块级公式与回退）、`tst_render_model`（解析选项、脚注、行内公式行、块投影、透明容器展开、模型切换与销毁）、`tst_render_block_view`（动态视图懒创建、滚动、内容宽度与 CJK 横向拖动）。运行细节见 `tests/README.md`。
 
 ## 2.0 API 变化
 
@@ -289,7 +335,7 @@ qmltestrunner -input tests/tst_render_mark.qml \
 - `MarkTree.root`、`MarkNode.children` 移除：子节点统一用 `childModel`（`count` + `at(row)`）
 - `item.astNode` → `item.node`：节点组件拿到的是 `markNodeRow` 值类型副本
 - `plainText()` → `plainText` role；`isXxx()` 方法改为比较 `node.type`
-- 大纲组件 `MarkOutline`、`scrollToHeading()`、`treeReady` 信号与节点回调机制移除
+- 大纲组件 `MarkOutline`、`scrollToHeading()`、`treeReady` 信号移除；节点回调在 `MarkRenderHost` 上重新提供（块级回调传 item，行内回调传 `markNodeRow`）
 - `MarkTree.depthOf/contains/removeNode/replaceNode` 移除；`flatten/findAll` 返回 `markNodeRow` 列表，`findFirst` 返回单个值类型（找不到时 `type` 为空）
 - 节点组件属性类型化：`node` 声明为 `markNodeRow`，`renderMark` 声明为 `MarkRenderHost`；`RenderMark` 由 `MarkRenderHost` 派生
 - 新增继承态 role：`bold`、`italic`、`strikeout`、`underline`、`headingLevel`、`colorKind`、`indexInParent`、`listOrdered`、`listStart`、`blockQuoteDepth`
