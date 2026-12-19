@@ -5,18 +5,26 @@ import RenderMark
 
 /**
  * @brief 主题分隔线（thematic_break）渲染组件
- *
- * 一条占满容器宽度的水平分割线。
  */
-Rectangle {
+Item {
     id: root
 
     required property markNodeRow node
     required property MarkRenderHost renderMark
     readonly property var astStyle: renderMark.style
 
-    color: root.astStyle.thematicBreakStyle.color
-    height: root.astStyle.thematicBreakStyle.height
+    readonly property real topMargin: astStyle.thematicBreakStyle.topMargin
+    readonly property real bottomMargin: astStyle.thematicBreakStyle.bottomMargin
+    readonly property real lineHeight: astStyle.thematicBreakStyle.height
 
-    width: root.renderMark.width
+    width: Math.max(renderMark.width, 0)
+    implicitHeight: topMargin + lineHeight + bottomMargin
+    height: implicitHeight
+
+    Rectangle {
+        y: root.topMargin
+        width: root.width
+        height: root.lineHeight
+        color: root.astStyle.thematicBreakStyle.color
+    }
 }

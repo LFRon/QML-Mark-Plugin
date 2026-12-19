@@ -25,6 +25,9 @@ TextEdit {
     property bool isTableCell: false
     property bool isHeaderCell: false
 
+    /** Table cells wrap inside their measured column width. */
+    property bool wrapLines: false
+
     readonly property var astStyle: renderMark.style
 
     function escapeHtml(value) {
@@ -57,7 +60,7 @@ TextEdit {
     cursorVisible: false
     activeFocusOnPress: false
     textFormat: TextEdit.RichText
-    wrapMode: TextEdit.NoWrap
+    wrapMode: wrapLines ? TextEdit.Wrap : TextEdit.NoWrap
     textMargin: 0
     padding: 0
     leftPadding: 0

@@ -260,7 +260,7 @@ Flickable {
         "text":                "MarkNodeText.qml",
         "link":                "MarkNodeLink.qml",
         "image":               "MarkNodeImage.qml",
-        "list":                "MarkColumnNodeComponent.qml",
+        "list":                "MarkNodeList.qml",
         "item":                "MarkNodeItem.qml",
         "tasklist":            "MarkNodeItem.qml",
         "code_block":          "MarkNodeCodeBlock.qml",

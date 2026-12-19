@@ -27,11 +27,12 @@ struct InlineStyle
     bool listTight = false;
     bool inTightList = false;
     QString listDelimiter = QStringLiteral(".");
+    int listDepth = 0;
     int blockQuoteDepth = 0;
 };
 
 InlineStyle childStyle(const InlineStyle &style, const QString &type, int headingLevel,
-                       bool ordered, int start, bool tight)
+                       bool ordered, int start, bool tight, const QString &delimiter)
 {
     InlineStyle next = style;
     if (type == QStringLiteral("strong")) {
@@ -58,6 +59,8 @@ InlineStyle childStyle(const InlineStyle &style, const QString &type, int headin
         next.listStart = start;
         next.listTight = tight;
         next.inTightList = tight;
+        next.listDelimiter = delimiter;
+        ++next.listDepth;
     }
     if (type == QStringLiteral("block_quote"))
         ++next.blockQuoteDepth;
@@ -143,6 +146,7 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
     row.listTight = style.listTight;
     row.listDelimiter = style.listDelimiter;
     row.inTightList = style.inTightList;
+    row.listDepth = style.listDepth;
     row.blockQuoteDepth = style.blockQuoteDepth;
 
     if (type == QStringLiteral("heading"))
@@ -206,7 +210,8 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
     }
 
     row.childModel = buildChildren(node, childStyle(style, type, row.level,
-                                                    row.ordered, row.start, row.listTight),
+                                                    row.ordered, row.start, row.listTight,
+                                                    row.listDelimiter),
                                    alignments, childHeaderRow, owner);
     return row;
 }

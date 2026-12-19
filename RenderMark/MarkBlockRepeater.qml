@@ -13,7 +13,7 @@ Column {
 
     width: childrenRect.width
     height: childrenRect.height
-    spacing: 8
+    spacing: 0
 
     Repeater {
         model: root.model

@@ -89,6 +89,8 @@ QVariant MarkNodeModel::data(const QModelIndex &index, int role) const
         return row.listDelimiter;
     case InTightListRole:
         return row.inTightList;
+    case ListDepthRole:
+        return row.listDepth;
     case ChildModelRole:
         return QVariant::fromValue(static_cast<QObject *>(row.childModel));
     case NodeRole:
@@ -134,6 +136,7 @@ QHash<int, QByteArray> MarkNodeModel::roleNames() const
         {ListTightRole, "listTight"},
         {ListDelimiterRole, "listDelimiter"},
         {InTightListRole, "inTightList"},
+        {ListDepthRole, "listDepth"},
         {ChildModelRole, "childModel"},
         {NodeRole, "node"},
     };

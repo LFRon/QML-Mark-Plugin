@@ -7,24 +7,27 @@ import RenderMark
  * @brief Display-math block rendered by MathTextItem.
  *
  * Block math is detected by MarkNodeParagraph from a paragraph whose textual
- * content is enclosed in $$...$$. The preview is centered and
- * scaled down only when it would exceed the available column width.
+ * content is enclosed in $$...$$. The preview is scaled down only when it
+ * would exceed the available width.
  */
 Item {
     id: root
 
     required property markNodeRow node
     required property MarkRenderHost renderMark
-    property string formula: ""
+    property string formula: root.node.soleMathFormula
 
     readonly property var astStyle: renderMark.style
+    readonly property real topMargin: astStyle.mathBlockStyle.topMargin
+    readonly property real bottomMargin: astStyle.mathBlockStyle.bottomMargin
 
     width: mathItem.width
-    implicitHeight: mathItem.height
+    implicitHeight: topMargin + mathItem.height + bottomMargin
     height: implicitHeight
 
     MathTextItem {
         id: mathItem
+        y: root.topMargin
         latex: root.formula
         fontSize: Math.round(root.astStyle.baseFontSize * 1.25)
         color: root.astStyle.textColor

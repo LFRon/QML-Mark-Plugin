@@ -50,6 +50,7 @@ set(RENDERMARK_QML_FILES
     MarkNodeUnknown.qml
     MarkNodeMathBlock.qml
     MarkNodeMathInline.qml
+    MarkNodeList.qml
 )
 
 set(RENDERMARK_HEADERS

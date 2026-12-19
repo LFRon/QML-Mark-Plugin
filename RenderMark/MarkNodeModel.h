@@ -61,6 +61,7 @@ struct RENDERMARK_EXPORT MarkNodeRow
     Q_PROPERTY(bool listTight MEMBER listTight)
     Q_PROPERTY(QString listDelimiter MEMBER listDelimiter)
     Q_PROPERTY(bool inTightList MEMBER inTightList)
+    Q_PROPERTY(int listDepth MEMBER listDepth)
     Q_PROPERTY(MarkNodeModel *childModel MEMBER childModel)
 
 public:
@@ -97,6 +98,7 @@ public:
     bool listTight = false;    /**< list 行是否紧凑（无空行分隔） */
     QString listDelimiter = QStringLiteral("."); /**< 有序列表分隔符 "." 或 ")" */
     bool inTightList = false;  /**< 是否继承自紧凑列表 */
+    int listDepth = 0;         /**< 嵌套列表深度（最外层列表为 0） */
     MarkNodeModel *childModel = nullptr; /**< 子节点模型，叶子为 nullptr */
 
     /** @return 该行是否为任务列表项；对应模型 role isTasklist */
@@ -154,6 +156,7 @@ public:
         ListTightRole,
         ListDelimiterRole,
         InTightListRole,
+        ListDepthRole,
         ChildModelRole,
         NodeRole
     };

@@ -6,10 +6,10 @@ import RenderMark
 /**
  * @brief Image renderer.
  *
- * Markdown images are inline by nature, but a standalone image block still
- * needs a hard width bound. Keep the image inside the available column and
- * preserve its aspect ratio; remote images are loaded asynchronously and never
- * force the document wider than the chat surface.
+ * Standalone Markdown image blocks use this native Image component. Relative
+ * URLs are resolved via MarkRenderHost.resolveImageUrl() (cross-platform
+ * QUrl/file handling), remote images load asynchronously, and unsafe schemes
+ * are never handed to the image loader.
  */
 Item {
     id: root
@@ -18,6 +18,17 @@ Item {
     required property MarkRenderHost renderMark
 
     readonly property var astStyle: renderMark.style
+    readonly property string resolvedSource: {
+        if (!root.node.url)
+            return ""
+        if (!root.renderMark.isSafeImageUrl(root.node.url))
+            return ""
+        if (root.renderMark.resolveImageUrl) {
+            let resolved = root.renderMark.resolveImageUrl(root.node.url)
+            return resolved ? String(resolved) : ""
+        }
+        return root.node.url
+    }
 
     readonly property real maxImageWidth: {
         var configured = root.astStyle.imageStyle.maxWidth
@@ -26,13 +37,13 @@ Item {
 
     readonly property real pictureWidth: {
         if (image.status === Image.Ready && image.implicitWidth > 0)
-            return image.implicitWidth
-        return 400
+            return Math.min(image.implicitWidth, maxImageWidth)
+        return Math.min(400, maxImageWidth)
     }
 
     readonly property real pictureHeight: {
         if (image.status === Image.Ready && image.implicitWidth > 0)
-            return image.implicitHeight
+            return image.implicitHeight * pictureWidth / image.implicitWidth
         return 200
     }
 
@@ -46,31 +57,21 @@ Item {
         asynchronous: true
         cache: true
         sourceSize.width: root.maxImageWidth > 0 ? root.maxImageWidth : 600
-
-        Binding on source {
-            value: {
-                var url = root.node.url
-                if (!url)
-                    return ""
-                if (!root.renderMark.isSafeImageUrl(url))
-                    return ""
-                if (url.indexOf("://") === -1) {
-                    if (root.renderMark.baseUrl) {
-                        var base = root.renderMark.baseUrl.toString()
-                        if (base.charAt(base.length - 1) !== "/")
-                            base += "/"
-                        url = base + url.replace(/\\/g, "/")
-                    } else {
-                        url = "file:///" + url.replace(/\\/g, "/")
-                    }
-                }
-                return url
-            }
-        }
+        source: root.resolvedSource
 
         onStatusChanged: {
             if (status === Image.Error)
                 console.log("Failed to load image:", root.node.url)
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: image.status === Image.Ready
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+            if (root.renderMark.activateImage)
+                root.renderMark.activateImage(root.node.url, root.node)
         }
     }
 
@@ -89,7 +90,8 @@ Item {
             width: Math.max(0, parent.width - 32)
 
             Text {
-                text: image.status === Image.Loading ? qsTr("加载中...") : qsTr("图片加载失败")
+                text: image.status === Image.Loading ? qsTr("加载中...")
+                                                     : qsTr("图片加载失败")
                 color: root.astStyle.imageStyle.placeholderTextColor
                 font.pixelSize: root.astStyle.imageStyle.placeholderFontSize
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -6,74 +6,108 @@ import RenderMark
 /**
  * @brief List item renderer (normal bullet/number and GFM task items).
  *
- * cmark-gfm exposes task items as a "tasklist" node with a checked flag.
- * Earlier builds only handled "item", so task items fell through to the
- * unknown-node renderer. Render both node types here and show a native
- * checkbox for task items.
+ * Shows a fixed-width marker column so ordered numbers stay aligned, supports
+ * nested bullet glyphs (• / ◦ / ▪), ordered-list delimiters, and renders both
+ * the number and checkbox for ordered task lists.
  */
 Row {
     id: root
 
     required property markNodeRow node
-    readonly property var astStyle: renderMark.style
     required property MarkRenderHost renderMark
+    readonly property var astStyle: renderMark.style
 
     readonly property bool isTasklist: node.isTasklist
     readonly property bool isChecked: node.tasklistChecked
+    readonly property bool isOrderedList: node.inList && node.listOrdered
 
-    // Item index inside the parent list, provided by the model row.
-    property int _itemIndex: root.node.indexInParent
+    readonly property string orderedMarker: {
+        if (!root.isOrderedList)
+            return ""
+        let start = root.node.listStart > 0 ? root.node.listStart : 1
+        return (start + root.node.indexInParent) + (root.node.listDelimiter || ".")
+    }
+
+    readonly property string bulletMarker: {
+        var bullets = ["•", "◦", "▪"]
+        let depth = Math.max(0, root.node.listDepth - 1)
+        return bullets[depth % bullets.length]
+    }
+
+    readonly property real markerTextWidth: {
+        if (root.isTasklist && !root.isOrderedList)
+            return 16
+        return Math.max(16, markerMetrics.advanceWidth(root.isOrderedList
+                                                       ? root.orderedMarker
+                                                       : root.bulletMarker))
+    }
+
+    readonly property real markerColumnWidth: {
+        if (root.isTasklist && root.isOrderedList)
+            return markerTextWidth + 4 + 16
+        return markerTextWidth
+    }
+
+    FontMetrics {
+        id: markerMetrics
+        font.pixelSize: root.astStyle.itemStyle.fontSize
+    }
 
     spacing: root.astStyle.itemStyle.bulletRightMargin
+    width: marker.width + spacing + contentColumn.width
+    height: Math.max(marker.height, contentColumn.height)
 
-    // Marker: checkbox for task items, bullet/number otherwise.
     Item {
         id: marker
-        width: root.isTasklist
-            ? 16
-            : markerText.implicitWidth
-        height: Math.max(root.isTasklist ? 16 : markerText.implicitHeight,
-                         contentColumn.height)
+        width: root.markerColumnWidth
+        height: Math.max(18, contentColumn.height)
 
-        Text {
-            id: markerText
-            visible: !root.isTasklist
-            text: {
-                if (!root.node.inList)
-                    return "•"
-                if (root.node.listOrdered)
-                    return (root._itemIndex + root.node.listStart) + "."
-                return "•"
-            }
-            color: root.astStyle.itemStyle.color
-            font.pixelSize: root.astStyle.itemStyle.fontSize
-            y: root.isTasklist ? 0 : 0
-        }
-
-        Rectangle {
-            id: checkbox
-            visible: root.isTasklist
-            width: 16
-            height: 16
-            radius: 3
-            color: root.isChecked
-                ? (root.astStyle.linkStyle.color)
-                : "transparent"
-            border.width: 1
-            border.color: root.astStyle.itemStyle.color
+        Row {
+            id: markerRow
+            spacing: 4
 
             Text {
-                anchors.centerIn: parent
-                text: "✓"
-                visible: root.isChecked
-                color: "white"
-                font.pixelSize: 12
-                font.bold: true
+                id: markerText
+                visible: !root.isTasklist || root.isOrderedList
+                text: root.isOrderedList ? root.orderedMarker : root.bulletMarker
+                color: root.astStyle.itemStyle.color
+                font.pixelSize: root.astStyle.itemStyle.fontSize
+                width: root.markerTextWidth
+                horizontalAlignment: root.isOrderedList ? Text.AlignRight : Text.AlignLeft
+            }
+
+            Rectangle {
+                id: checkbox
+                visible: root.isTasklist
+                width: 16
+                height: 16
+                radius: 3
+                y: 1
+                color: root.isChecked ? root.astStyle.linkStyle.color : "transparent"
+                border.width: 1
+                border.color: root.astStyle.itemStyle.color
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "✓"
+                    visible: root.isChecked
+                    color: "white"
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (root.renderMark.activateTasklist)
+                            root.renderMark.activateTasklist(root.node, !root.isChecked)
+                    }
+                }
             }
         }
     }
 
-    // Right-hand content: paragraphs, nested lists, etc.
     MarkColumnNodeComponent {
         id: contentColumn
         node: root.node

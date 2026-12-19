@@ -14,7 +14,7 @@ ListView {
     property int _generation: 0
 
     contentWidth: Math.max(root.width, root._maxContentWidth)
-    spacing: 8
+    spacing: 0
     clip: true
     flickableDirection: Flickable.HorizontalAndVerticalFlick
 
