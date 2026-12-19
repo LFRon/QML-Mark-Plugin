@@ -15,7 +15,7 @@ Item {
 
     required property markNodeRow node
     required property MarkRenderHost renderMark
-    property string formula: root.node.soleMathFormula
+    property string formula: root.node.soleMathFormula !== "" ? root.node.soleMathFormula : root.node.content
 
     readonly property var astStyle: renderMark.style
     readonly property real topMargin: astStyle.mathBlockStyle.topMargin

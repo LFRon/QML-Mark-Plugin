@@ -161,8 +161,16 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
 
     if (type == QStringLiteral("code_block")) {
         const char *info = cmark_node_get_fence_info(node);
-        if (info && info[0] != '\0')
-            row.language = QString::fromUtf8(info);
+        if (info && info[0] != '\0') {
+            const QString infoString = QString::fromUtf8(info).trimmed();
+            if (infoString.compare(QStringLiteral("math"), Qt::CaseInsensitive) == 0) {
+                row.type = QStringLiteral("math_block");
+                row.content = row.content.trimmed();
+                row.soleMathFormula = row.content;
+            } else {
+                row.language = infoString;
+            }
+        }
     }
 
     if (type == QStringLiteral("link") || type == QStringLiteral("image")) {
@@ -362,7 +370,8 @@ void finalizeModel(MarkNodeModel *model)
 
         if (row->type == QStringLiteral("text") || row->type == QStringLiteral("code")
             || row->type == QStringLiteral("code_block")
-            || row->type == QStringLiteral("math_inline")) {
+            || row->type == QStringLiteral("math_inline")
+            || row->type == QStringLiteral("math_block")) {
             model->setPlainText(i, row->content);
         } else {
             QString text;

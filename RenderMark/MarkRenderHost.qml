@@ -281,6 +281,7 @@ Flickable {
         "softbreak":           "MarkNodeSoftbreak.qml",
         "linebreak":           "MarkNodeLinebreak.qml",
         "math_inline":         "MarkNodeMathInline.qml",
+        "math_block":          "MarkNodeMathBlock.qml",
         "unknown":             "MarkNodeUnknown.qml"
     })
 

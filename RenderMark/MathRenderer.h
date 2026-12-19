@@ -3,6 +3,7 @@
 #include "rendermark_export.h"
 
 #include <QColor>
+#include <QHash>
 #include <QImage>
 #include <QSizeF>
 #include <QString>
@@ -34,6 +35,26 @@ constexpr qint64 kMaxRenderedPixels = 8 * 1024 * 1024;
  * @param error Optional output for a parse/limit error message.
  * @return The rendered image, or a null image for an empty formula.
  */
+struct MacroDefinition
+{
+    QString body;
+    int argumentCount = 0;
+};
+
+/**
+ * @brief Extract \newcommand / \DeclareMathOperator definitions and expand macros.
+ *
+ * Definitions are removed from the returned formula and stored in  macros so
+ * later formulas in the same Markdown document can reuse them.
+ */
+RENDERMARK_EXPORT QString expandDocumentMacros(const QString &latex,
+                                               QHash<QString, MacroDefinition> &macros);
+
+/**
+ * @brief Normalize common TeX/MathJax constructs to the JKQTMathText subset.
+ */
+RENDERMARK_EXPORT QString normalizeLatex(const QString &latex);
+
 RENDERMARK_EXPORT QImage renderFormula(const QString &latex, int fontSize, const QColor &color,
                                        int padding, qreal dpr, QSizeF *logicalSize = nullptr,
                                        QString *error = nullptr);

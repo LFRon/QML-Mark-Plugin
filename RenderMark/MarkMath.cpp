@@ -1,5 +1,6 @@
 #include "MarkMath.h"
 #include "MarkNodeModel.h"
+#include "MathRenderer.h"
 
 #include <QRegularExpression>
 #include <QVector>
@@ -309,13 +310,14 @@ QString protect(const QString &markdown, QHash<QString, MathToken> &replacements
     int index = 0;
     int i = 0;
     const int n = markdown.size();
+    QHash<QString, MathRenderer::MacroDefinition> macros;
 
     auto appendMatch = [&](int matchStart, int matchEnd, const QString &formula, bool display) {
         result += markdown.mid(last, matchStart - last);
         const QString token = QString(QChar(0xE000)) + QStringLiteral("M%1").arg(index++)
             + QString(QChar(0xE001));
         MathToken entry;
-        entry.formula = formula.trimmed();
+        entry.formula = MathRenderer::expandDocumentMacros(formula.trimmed(), macros).trimmed();
         entry.original = markdown.mid(matchStart, matchEnd - matchStart);
         entry.display = display;
         replacements.insert(token, entry);
