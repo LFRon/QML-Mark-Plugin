@@ -171,10 +171,83 @@ else()
     message(STATUS "RenderMark: JKQTMathText not found; math formulas will use the text fallback")
 endif()
 
-# cmark-gfm 由 vcpkg 提供。启用 MARKQML_USE_CMARK_CJK 时，仓库内的 overlay port 会把
-# CJK fork 以同名的 cmark-gfm 包安装，这里无需区分实现来源。
-find_package(cmark-gfm CONFIG REQUIRED)
-find_package(cmark-gfm-extensions CONFIG REQUIRED)
+# cmark-gfm 优先使用 CONFIG 包（vcpkg 或发行版提供）。启用 MARKQML_USE_CMARK_CJK 时，
+# 仓库内的 overlay port 会把 CJK fork 以同名的 cmark-gfm 包安装，这里无需区分实现来源。
+# GNU/Linux 上若只安装了源码构建或发行版开发包（旧导出文件名不叫 *Config.cmake，或
+# 没有 CMake 包），回退到 pkg-config / find_path + find_library，生成同名 IMPORTED 目标，
+# 让 GCC / Clang 无需 vcpkg 也能直接构建。
+set(CMARK_GFM_ROOT "" CACHE PATH "Optional cmark-gfm install prefix used by the GNU/Linux fallback")
+find_package(cmark-gfm CONFIG QUIET)
+find_package(cmark-gfm-extensions CONFIG QUIET)
+if(NOT TARGET libcmark-gfm OR NOT TARGET libcmark-gfm-extensions)
+    if(WIN32)
+        message(FATAL_ERROR
+            "cmark-gfm CMake package not found. Install it with vcpkg "
+            "(MARKQML_USE_CMARK_CJK selects the in-repo overlay port).")
+    endif()
+
+    set(_cmark_gfm_hints "")
+    if(CMARK_GFM_ROOT)
+        list(APPEND _cmark_gfm_hints "${CMARK_GFM_ROOT}")
+    endif()
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(CMARK_GFM QUIET libcmark-gfm)
+        pkg_check_modules(CMARK_GFM_EXTENSIONS QUIET libcmark-gfm-extensions)
+    endif()
+
+    if(NOT TARGET libcmark-gfm)
+        find_path(CMARK_GFM_INCLUDE_DIR
+            NAMES cmark-gfm.h
+            HINTS ${_cmark_gfm_hints} ${CMARK_GFM_INCLUDE_DIRS}
+            PATH_SUFFIXES include)
+        find_library(CMARK_GFM_LIBRARY
+            NAMES cmark-gfm libcmark-gfm
+            HINTS ${_cmark_gfm_hints} ${CMARK_GFM_LIBRARY_DIRS}
+            PATH_SUFFIXES lib lib64)
+        if(NOT CMARK_GFM_INCLUDE_DIR OR NOT CMARK_GFM_LIBRARY)
+            message(FATAL_ERROR
+                "cmark-gfm not found. Install the cmark-gfm development package, "
+                "pass -Dcmark-gfm_DIR=..., or set CMARK_GFM_ROOT to an install prefix.")
+        endif()
+        if(CMARK_GFM_LIBRARY MATCHES "\\.a$")
+            set(_cmark_gfm_type STATIC)
+        elseif(CMARK_GFM_LIBRARY MATCHES "\\.(so|dylib)(\\..*)?$")
+            set(_cmark_gfm_type SHARED)
+        else()
+            set(_cmark_gfm_type UNKNOWN)
+        endif()
+        add_library(libcmark-gfm ${_cmark_gfm_type} IMPORTED GLOBAL)
+        set_target_properties(libcmark-gfm PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_INCLUDE_DIR}")
+        message(STATUS "RenderMark: using cmark-gfm at ${CMARK_GFM_LIBRARY}")
+    endif()
+
+    if(NOT TARGET libcmark-gfm-extensions)
+        find_library(CMARK_GFM_EXT_LIBRARY
+            NAMES cmark-gfm-extensions libcmark-gfm-extensions
+            HINTS ${_cmark_gfm_hints} ${CMARK_GFM_EXTENSIONS_LIBRARY_DIRS}
+            PATH_SUFFIXES lib lib64)
+        if(NOT CMARK_GFM_EXT_LIBRARY)
+            message(FATAL_ERROR
+                "cmark-gfm-extensions not found. Install the cmark-gfm development package, "
+                "pass -Dcmark-gfm-extensions_DIR=..., or set CMARK_GFM_ROOT.")
+        endif()
+        if(CMARK_GFM_EXT_LIBRARY MATCHES "\\.a$")
+            set(_cmark_gfm_ext_type STATIC)
+        elseif(CMARK_GFM_EXT_LIBRARY MATCHES "\\.(so|dylib)(\\..*)?$")
+            set(_cmark_gfm_ext_type SHARED)
+        else()
+            set(_cmark_gfm_ext_type UNKNOWN)
+        endif()
+        add_library(libcmark-gfm-extensions ${_cmark_gfm_ext_type} IMPORTED GLOBAL)
+        set_target_properties(libcmark-gfm-extensions PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_EXT_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_INCLUDE_DIR}"
+            INTERFACE_LINK_LIBRARIES libcmark-gfm)
+    endif()
+endif()
 
 qt_standard_project_setup(REQUIRES 6.8)
 

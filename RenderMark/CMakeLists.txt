@@ -201,6 +201,40 @@ elseif(WIN32 AND EXISTS "${CMARK_VCPKG_DIR}")
         "${CMARK_VCPKG_DIR}/bin/cmark-gfm-extensions.dll"
         DESTINATION ${CMAKE_INSTALL_BINDIR}
     )
+elseif(UNIX AND NOT ANDROID)
+    # GNU/Linux / macOS：把 cmark-gfm 运行库一并安装，使安装后的
+    # RenderMarkConfig.cmake 与文档描述一致。优先使用目标的实际文件所在目录，
+    # 以保留带 SONAME 的库文件和符号链接。
+    get_target_property(CMARK_GFM_TARGET_TYPE libcmark-gfm TYPE)
+    if(CMARK_GFM_TARGET_TYPE STREQUAL "SHARED_LIBRARY")
+        set(RENDERMARK_CONFIG_CMARK_SHARED TRUE)
+    endif()
+    set(CMARK_GFM_LIB_LOCATION "")
+    foreach(_prop IMPORTED_LOCATION_RELEASE IMPORTED_LOCATION NONE)
+        if(_prop STREQUAL "NONE")
+            get_target_property(CMARK_GFM_LIB_LOCATION libcmark-gfm LOCATION)
+        else()
+            get_target_property(CMARK_GFM_LIB_LOCATION libcmark-gfm ${_prop})
+        endif()
+        if(CMARK_GFM_LIB_LOCATION)
+            break()
+        endif()
+    endforeach()
+    if(CMARK_GFM_LIB_LOCATION)
+        get_filename_component(_cmark_gfm_lib_dir "${CMARK_GFM_LIB_LOCATION}" DIRECTORY)
+        file(GLOB _cmark_gfm_runtime_libs
+            "${_cmark_gfm_lib_dir}/libcmark-gfm.so*"
+            "${_cmark_gfm_lib_dir}/libcmark-gfm-extensions.so*"
+            "${_cmark_gfm_lib_dir}/libcmark-gfm*.dylib"
+            "${_cmark_gfm_lib_dir}/libcmark-gfm-extensions*.dylib"
+            "${_cmark_gfm_lib_dir}/libcmark-gfm.a"
+            "${_cmark_gfm_lib_dir}/libcmark-gfm-extensions.a")
+        if(_cmark_gfm_runtime_libs)
+            install(FILES ${_cmark_gfm_runtime_libs}
+                DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            )
+        endif()
+    endif()
 endif()
 # 注：cmark-gfm 头文件不安装，因为 RenderMark 的公开头文件未暴露其 API
 
