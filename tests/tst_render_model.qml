@@ -314,6 +314,22 @@ Item {
             tree.destroy()
         }
 
+        function test_parser_option_flags() {
+            let parser = createTemporaryObject(parserComponent, root)
+            parser.smartPunctuation = true
+            parser.hardBreaks = true
+            let tree = parser.parse("\"quoted\" line\nnext")
+            let rows = tree.flatten()
+            let text = ""
+            for (let i = 0; i < rows.length; ++i) {
+                if (rows[i].type === "text")
+                    text += rows[i].content
+            }
+            verify(text.indexOf("\u201c") >= 0 || text.indexOf("\u201d") >= 0)
+            verify(parser.toHtml("a\nb").indexOf("<br") >= 0)
+            tree.destroy()
+        }
+
         function test_list_tightness_and_delimiter_are_exposed() {
             let parser = createTemporaryObject(parserComponent, root)
             let tree = parser.parse("3) a\n4) b\n\n- x\n\n- y")

@@ -312,3 +312,69 @@ install(TARGETS appMarkQml
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
+
+# QML 回归测试接入 CTest：有 qmltestrunner 时注册测试，不改变默认构建产物。
+option(MARKQML_ENABLE_TESTS "Register RenderMark QML tests with CTest when qmltestrunner is available" ON)
+if(MARKQML_ENABLE_TESTS)
+    enable_testing()
+    find_package(Qt6 QUIET COMPONENTS QmlTools)
+    set(_markqml_qmltestrunner "")
+    if(TARGET Qt6::qmltestrunner)
+        set(_markqml_qmltestrunner "$<TARGET_FILE:Qt6::qmltestrunner>")
+    else()
+        find_program(QMLTESTRUNNER_EXECUTABLE NAMES qmltestrunner qmltestrunner.exe)
+        if(QMLTESTRUNNER_EXECUTABLE)
+            set(_markqml_qmltestrunner "${QMLTESTRUNNER_EXECUTABLE}")
+        endif()
+    endif()
+
+    if(_markqml_qmltestrunner)
+        set(_markqml_test_lib_dirs "${CMAKE_BINARY_DIR}/RenderMark" "${CMAKE_BINARY_DIR}")
+        foreach(_markqml_target libcmark-gfm libcmark-gfm-extensions)
+            if(TARGET ${_markqml_target})
+                foreach(_markqml_prop
+                        IMPORTED_LOCATION IMPORTED_LOCATION_RELEASE
+                        IMPORTED_LOCATION_DEBUG IMPORTED_IMPLIB_RELEASE)
+                    get_target_property(_markqml_location ${_markqml_target} ${_markqml_prop})
+                    if(_markqml_location AND NOT _markqml_location MATCHES "NOTFOUND$")
+                        get_filename_component(_markqml_dir "${_markqml_location}" DIRECTORY)
+                        list(APPEND _markqml_test_lib_dirs "${_markqml_dir}")
+                    endif()
+                endforeach()
+            endif()
+        endforeach()
+        list(REMOVE_DUPLICATES _markqml_test_lib_dirs)
+
+        if(WIN32)
+            set(_markqml_lib_var "PATH")
+            set(_markqml_path_sep ";")
+            set(_markqml_loader "$ENV{PATH}")
+        elseif(APPLE)
+            set(_markqml_lib_var "DYLD_LIBRARY_PATH")
+            set(_markqml_path_sep ":")
+            set(_markqml_loader "$ENV{DYLD_LIBRARY_PATH}")
+        else()
+            set(_markqml_lib_var "LD_LIBRARY_PATH")
+            set(_markqml_path_sep ":")
+            set(_markqml_loader "$ENV{LD_LIBRARY_PATH}")
+        endif()
+        string(JOIN "${_markqml_path_sep}" _markqml_lib_path ${_markqml_test_lib_dirs})
+        set(_markqml_test_lib_env "${_markqml_lib_var}=${_markqml_lib_path}${_markqml_path_sep}${_markqml_loader}")
+
+        add_test(NAME RenderMarkQmlTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "QT_QPA_PLATFORM=offscreen"
+                "QML2_IMPORT_PATH=${CMAKE_BINARY_DIR}"
+                "${_markqml_test_lib_env}"
+                ${_markqml_qmltestrunner}
+                -import ${CMAKE_BINARY_DIR}
+                -input ${CMAKE_SOURCE_DIR}/tests
+        )
+        set_tests_properties(RenderMarkQmlTests PROPERTIES
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        )
+        message(STATUS "MarkQml: QML tests registered with CTest (ctest --test-dir <build>)")
+    else()
+        message(STATUS "MarkQml: qmltestrunner not found; QML tests are not registered with CTest")
+    endif()
+endif()
