@@ -198,8 +198,8 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
         row.footnoteLabel = row.content;
     } else if (type == QStringLiteral("footnote_reference")) {
         bool ok = false;
-        const int index = row.content.toInt(&ok);
-        row.footnoteIndex = ok ? index : 0;
+        const int footnoteNumber = row.content.toInt(&ok);
+        row.footnoteIndex = ok ? footnoteNumber : 0;
         if (cmark_node *definition = cmark_node_parent_footnote_def(node)) {
             const char *label = cmark_node_get_literal(definition);
             if (label)

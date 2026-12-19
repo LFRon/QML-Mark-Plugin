@@ -95,8 +95,8 @@ private:
 
     void scheduleRender();
     void renderNow();
-    QString renderNode(const MarkNodeRow &node, RenderContext &ctx);
-    QString renderChildren(const MarkNodeRow &node, RenderContext &ctx);
+    QString renderNode(const MarkNodeRow &node, RenderContext &ctx, int depth = 0);
+    QString renderChildren(const MarkNodeRow &node, RenderContext &ctx, int depth = 0);
     QString renderImage(const MarkNodeRow &node, RenderContext &ctx);
     QString renderMath(const MarkNodeRow &node, RenderContext &ctx);
     QString renderFootnoteReference(const MarkNodeRow &node, RenderContext &ctx);

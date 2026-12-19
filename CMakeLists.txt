@@ -232,6 +232,17 @@ if(NOT TARGET libcmark-gfm OR NOT TARGET libcmark-gfm-extensions)
     endif()
 
     if(NOT TARGET libcmark-gfm-extensions)
+        if(NOT CMARK_GFM_INCLUDE_DIR)
+            find_path(CMARK_GFM_INCLUDE_DIR
+                NAMES cmark-gfm.h
+                HINTS ${_cmark_gfm_hints} ${CMARK_GFM_EXTENSIONS_INCLUDE_DIRS}
+                PATH_SUFFIXES include)
+        endif()
+        if(NOT CMARK_GFM_INCLUDE_DIR)
+            message(FATAL_ERROR
+                "cmark-gfm header not found. Install the cmark-gfm development package, "
+                "pass -Dcmark-gfm_DIR=..., or set CMARK_GFM_ROOT.")
+        endif()
         find_library(CMARK_GFM_EXT_LIBRARY
             NAMES cmark-gfm-extensions libcmark-gfm-extensions
             HINTS ${_cmark_gfm_hints} ${CMARK_GFM_EXTENSIONS_LIBRARY_DIRS}

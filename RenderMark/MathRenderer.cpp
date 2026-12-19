@@ -6,6 +6,7 @@
 #include <QRegularExpression>
 #include <QSizeF>
 #include <QStringList>
+#include <QVector>
 #include <QtMath>
 
 #ifdef RENDERMARK_ENABLE_MATH_TEXT
@@ -478,8 +479,8 @@ QString normalizeLatex(const QString &latex)
     out = replaceCommand(out, QStringLiteral("Vert"), QStringLiteral("\\|"));
     out = replaceCommand(out, QStringLiteral("lvert"), QStringLiteral("|"));
     out = replaceCommand(out, QStringLiteral("rvert"), QStringLiteral("|"));
-    out.replace(QStringLiteral("\\subsetneq"), QStringLiteral("\u228A"));
-    out.replace(QStringLiteral("\\supsetneq"), QStringLiteral("\u228B"));
+    out.replace(QStringLiteral("\\subsetneq"), QString(QChar(0x228A)));
+    out.replace(QStringLiteral("\\supsetneq"), QString(QChar(0x228B)));
 
     // JKQTMathText parses two-argument commands without skipping whitespace
     // between the closing brace of arg #1 and the opening brace of arg #2.
@@ -498,7 +499,7 @@ QImage renderFormula(const QString &latex, int fontSize, const QColor &color,
 
     const int safeFontSize = qBound(6, fontSize, 160);
     const int safePadding = qBound(0, padding, 64);
-    const qreal safeDpr = qBound(0.5, dpr, 4.0);
+    [[maybe_unused]] const qreal safeDpr = qBound(0.5, dpr, 4.0);
     const QString original = latex.trimmed();
     if (original.isEmpty())
         return QImage();

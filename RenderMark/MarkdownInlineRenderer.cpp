@@ -4,6 +4,7 @@
 #include "MarkdownSupport.h"
 
 #include <QBuffer>
+#include <QCache>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
@@ -19,16 +20,21 @@
 #include <QTextDocument>
 #include <QTimer>
 
+#include <limits>
+#include <memory>
+
 namespace {
 
 constexpr qint64 kMaxImageBytes = 16 * 1024 * 1024;
 constexpr int kMaxImageDimension = 8192;
 constexpr qint64 kMaxImagePixels = 16 * 1024 * 1024;
-constexpr int kMaxImageCacheEntries = 96;
+constexpr int kMaxImageCacheCost = 64 * 1024 * 1024;
+constexpr int kMaxFailedResources = 512;
+constexpr int kMaxInlineRecursionDepth = 64;
 
-QHash<QString, QImage> &resourceImageCache()
+QCache<QString, QImage> &resourceImageCache()
 {
-    static QHash<QString, QImage> cache;
+    static QCache<QString, QImage> cache(kMaxImageCacheCost);
     return cache;
 }
 
@@ -36,6 +42,14 @@ QSet<QString> &failedResourceCache()
 {
     static QSet<QString> cache;
     return cache;
+}
+
+void markResourceFailed(const QString &key)
+{
+    auto &failed = failedResourceCache();
+    if (failed.size() >= kMaxFailedResources)
+        failed.clear();
+    failed.insert(key);
 }
 
 QSet<QString> &loadingResources()
@@ -52,10 +66,12 @@ QList<QPointer<MarkdownInlineRenderer>> &liveRenderers()
 
 void insertCachedResource(const QString &key, const QImage &image)
 {
-    auto &cache = resourceImageCache();
-    if (cache.size() >= kMaxImageCacheEntries)
-        cache.erase(cache.begin());
-    cache.insert(key, image);
+    if (image.isNull())
+        return;
+    const qint64 bytes = qint64(image.width()) * qint64(image.height())
+        * qMax(1, image.depth() / 8);
+    const int cost = int(qBound<qint64>(1, bytes, qint64(kMaxImageCacheCost)));
+    resourceImageCache().insert(key, new QImage(image), cost);
 }
 
 void notifyLiveRenderers()
@@ -104,6 +120,8 @@ QByteArray percentDecode(const QByteArray &input)
     return out;
 }
 
+QImage readImageDevice(QIODevice *device);
+
 QImage decodeDataImage(const QUrl &url)
 {
     const QString text = QString::fromLatin1(url.toEncoded(QUrl::None));
@@ -115,10 +133,16 @@ QImage decodeDataImage(const QUrl &url)
         return QImage();
     const bool base64 = match.captured(1).contains(QStringLiteral("base64"), Qt::CaseInsensitive);
     const QByteArray payload = match.captured(2).toLatin1();
+    if (payload.size() > kMaxImageBytes * 2)
+        return QImage();
     const QByteArray bytes = base64 ? QByteArray::fromBase64(payload) : percentDecode(payload);
     if (bytes.isEmpty() || bytes.size() > kMaxImageBytes)
         return QImage();
-    return QImage::fromData(bytes);
+    QBuffer buffer;
+    buffer.setData(bytes);
+    if (!buffer.open(QIODevice::ReadOnly))
+        return QImage();
+    return readImageDevice(&buffer);
 }
 
 QImage readImageDevice(QIODevice *device)
@@ -165,18 +189,42 @@ bool startRemoteImageRequest(const QUrl &url, const QString &cacheKey)
     QNetworkReply *reply = manager->get(request);
     loadingResources().insert(cacheKey);
 
-    QObject::connect(reply, &QNetworkReply::finished, reply, [reply, cacheKey]() {
-        const QByteArray data = reply->readAll();
-        const bool ok = reply->error() == QNetworkReply::NoError
+    const auto buffer = std::make_shared<QByteArray>();
+    const auto tooLarge = std::make_shared<bool>(false);
+    const auto appendChunk = [reply, buffer, tooLarge]() {
+        if (*tooLarge)
+            return;
+        const qint64 remaining = kMaxImageBytes + 1 - buffer->size();
+        if (remaining <= 0) {
+            *tooLarge = true;
+            reply->abort();
+            return;
+        }
+        buffer->append(reply->read(qMin<qint64>(remaining, 64 * 1024)));
+        if (buffer->size() > kMaxImageBytes) {
+            *tooLarge = true;
+            reply->abort();
+        }
+    };
+    QObject::connect(reply, &QNetworkReply::readyRead, reply, appendChunk);
+    QObject::connect(reply, &QNetworkReply::finished, reply,
+                     [reply, buffer, tooLarge, cacheKey, appendChunk]() {
+        if (!*tooLarge && reply->bytesAvailable() > 0)
+            appendChunk();
+        const bool ok = !*tooLarge && reply->error() == QNetworkReply::NoError
             && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() < 400;
         reply->deleteLater();
         loadingResources().remove(cacheKey);
 
         QImage image;
-        if (ok && data.size() <= kMaxImageBytes)
-            image = QImage::fromData(data);
+        if (ok) {
+            QBuffer dataBuffer;
+            dataBuffer.setData(*buffer);
+            if (dataBuffer.open(QIODevice::ReadOnly))
+                image = readImageDevice(&dataBuffer);
+        }
         if (image.isNull() || imageTooLarge(image)) {
-            failedResourceCache().insert(cacheKey);
+            markResourceFailed(cacheKey);
         } else {
             insertCachedResource(cacheKey, image);
             failedResourceCache().remove(cacheKey);
@@ -190,9 +238,8 @@ QImage loadImageResource(const QUrl &url)
 {
     const QString cacheKey = url.toString();
     auto &cache = resourceImageCache();
-    const auto cached = cache.constFind(cacheKey);
-    if (cached != cache.cend())
-        return cached.value();
+    if (QImage *cached = cache.object(cacheKey))
+        return *cached;
     if (failedResourceCache().contains(cacheKey))
         return QImage();
 
@@ -221,7 +268,7 @@ QImage loadImageResource(const QUrl &url)
     }
 
     if (image.isNull() || imageTooLarge(image)) {
-        failedResourceCache().insert(cacheKey);
+        markResourceFailed(cacheKey);
         return QImage();
     }
     insertCachedResource(cacheKey, image);
@@ -477,24 +524,29 @@ QString MarkdownInlineRenderer::resourceKey(const QString &prefix, const QString
     return prefix + QString::fromLatin1(hash);
 }
 
-QString MarkdownInlineRenderer::renderChildren(const MarkNodeRow &node, RenderContext &ctx)
+QString MarkdownInlineRenderer::renderChildren(const MarkNodeRow &node, RenderContext &ctx,
+                                                 int depth)
 {
-    if (!node.childModel)
+    if (!node.childModel || depth > kMaxInlineRecursionDepth)
         return QString();
     QString out;
     const int count = node.childModel->count();
     out.reserve(count * 16);
     for (int i = 0; i < count; ++i) {
         const MarkNodeRow child = node.childModel->at(i);
-        out += renderNode(child, ctx);
+        out += renderNode(child, ctx, depth);
     }
     return out;
 }
 
-QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContext &ctx)
+QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContext &ctx,
+                                           int depth)
 {
     if (node.type.isEmpty())
         return QString();
+    if (depth > kMaxInlineRecursionDepth)
+        return MarkdownSupport::escapeHtml(node.plainText.isEmpty() ? node.content
+                                                                    : node.plainText);
 
     const QString type = node.type;
     QString html;
@@ -508,7 +560,7 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
     } else if (type == QStringLiteral("linebreak")) {
         html = QStringLiteral("<br/>");
     } else if (type == QStringLiteral("strong")) {
-        const QString inner = renderChildren(node, ctx);
+        const QString inner = renderChildren(node, ctx, depth + 1);
         const QString color = ctx.styleValue("strongColor", ctx.textColor());
         const bool bold = ctx.style.value(QStringLiteral("strongBold")).isValid()
             ? ctx.style.value(QStringLiteral("strongBold")).toBool() : true;
@@ -518,7 +570,7 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
             + QStringLiteral("</span>");
     } else if (type == QStringLiteral("emph")) {
         hookKey = QStringLiteral("emphasis");
-        const QString inner = renderChildren(node, ctx);
+        const QString inner = renderChildren(node, ctx, depth + 1);
         const QString color = ctx.styleValue("emphasisColor", ctx.textColor());
         const bool italic = ctx.style.value(QStringLiteral("emphasisItalic")).isValid()
             ? ctx.style.value(QStringLiteral("emphasisItalic")).toBool() : true;
@@ -527,7 +579,7 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
         html = QStringLiteral("<span style=\"") + style + QStringLiteral("\">") + inner
             + QStringLiteral("</span>");
     } else if (type == QStringLiteral("strikethrough")) {
-        const QString inner = renderChildren(node, ctx);
+        const QString inner = renderChildren(node, ctx, depth + 1);
         const QString color = ctx.styleValue("strikethroughColor", ctx.textColor());
         const bool strike = ctx.style.value(QStringLiteral("strikethroughStrikeout")).isValid()
             ? ctx.style.value(QStringLiteral("strikethroughStrikeout")).toBool() : true;
@@ -545,7 +597,7 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
             + MarkdownSupport::escapeAttr(codeBg) + QStringLiteral(";\">")
             + MarkdownSupport::escapeHtml(node.content) + QStringLiteral("</span>");
     } else if (type == QStringLiteral("link")) {
-        const QString label = renderChildren(node, ctx);
+        const QString label = renderChildren(node, ctx, depth + 1);
         const QString href = node.url.trimmed();
         if (!MarkdownSupport::isSafeLinkUrl(href)) {
             html = label;
@@ -592,7 +644,7 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
         html = MarkdownSupport::escapeHtml(node.content.isEmpty() ? node.plainText
                                                                   : node.content);
     } else if (node.childModel && node.childModel->count() > 0) {
-        html = renderChildren(node, ctx);
+        html = renderChildren(node, ctx, depth + 1);
     } else {
         html = MarkdownSupport::escapeHtml(node.content);
     }
@@ -668,8 +720,10 @@ QString MarkdownInlineRenderer::renderMath(const MarkNodeRow &node, RenderContex
     const QString key = resourceKey(QStringLiteral("markdown-math://formula/"), cacheKey);
 
     auto &cache = resourceImageCache();
-    QImage image = cache.value(key);
-    if (image.isNull()) {
+    QImage image;
+    if (QImage *cached = cache.object(key))
+        image = *cached;
+    else {
         QString error;
         image = MathRenderer::renderFormula(formula, fontSize, color, 2, 1.0, nullptr, &error);
         if (!image.isNull())

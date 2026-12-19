@@ -34,6 +34,10 @@ Item {
         var configured = root.astStyle.imageStyle.maxWidth
         return configured > 0 ? configured : 600
     }
+    readonly property real maxImageHeight: {
+        var configured = root.astStyle.imageStyle.maxHeight
+        return configured > 0 ? configured : -1
+    }
 
     readonly property real pictureWidth: {
         if (image.status === Image.Ready && image.implicitWidth > 0)
@@ -42,9 +46,13 @@ Item {
     }
 
     readonly property real pictureHeight: {
-        if (image.status === Image.Ready && image.implicitWidth > 0)
-            return image.implicitHeight * pictureWidth / image.implicitWidth
-        return 200
+        if (image.status === Image.Ready && image.implicitWidth > 0) {
+            let height = image.implicitHeight * pictureWidth / image.implicitWidth
+            if (maxImageHeight > 0)
+                height = Math.min(height, maxImageHeight)
+            return height
+        }
+        return Math.min(200, maxImageHeight > 0 ? maxImageHeight : 200)
     }
 
     width: pictureWidth
