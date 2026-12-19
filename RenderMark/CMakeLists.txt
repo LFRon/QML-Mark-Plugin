@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick)
+find_package(Qt6 REQUIRED COMPONENTS Quick Network)
 
 qt_add_library(RenderMark SHARED)
 
@@ -49,6 +49,7 @@ set(RENDERMARK_QML_FILES
     MarkNodeFootnoteReference.qml
     MarkNodeUnknown.qml
     MarkNodeMathBlock.qml
+    MarkNodeMathInline.qml
 )
 
 set(RENDERMARK_HEADERS
@@ -59,6 +60,10 @@ set(RENDERMARK_HEADERS
     MarkRenderProjection.h
     MarkTree.h
     MathTextItem.h
+    MathRenderer.h
+    MarkdownSupport.h
+    MarkdownSupportQml.h
+    MarkdownInlineRenderer.h
 )
 
 set(RENDERMARK_SOURCES
@@ -75,6 +80,10 @@ set(RENDERMARK_SOURCES
     MarkTreeBuilder.cpp
     MarkTreeBuilder.h
     MathTextItem.cpp
+    MathRenderer.cpp
+    MarkdownSupport.cpp
+    MarkdownSupportQml.cpp
+    MarkdownInlineRenderer.cpp
 )
 
 qt_add_qml_module(RenderMark
@@ -99,6 +108,7 @@ endif()
 target_link_libraries(RenderMark
     PUBLIC
         Qt6::Quick
+        Qt6::Network
         ${CMARK_LIBS}
 )
 

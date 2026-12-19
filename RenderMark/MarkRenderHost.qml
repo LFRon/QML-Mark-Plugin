@@ -1,4 +1,5 @@
 import QtQuick
+import RenderMark
 
 /**
  * @brief 渲染宿主契约：样式、链接策略与节点组件文件映射
@@ -12,6 +13,37 @@ Flickable {
 
     /** @brief 源文件所在目录的 URL，用于解析图片等相对路径 */
     property url baseUrl: ""
+
+    /** @brief 是否把软换行解析为硬换行 */
+    property bool hardBreaks: false
+
+    /** @brief 段落内软换行是否显示为可见换行（默认 false，按空格处理） */
+    property bool preserveSoftBreaks: false
+
+    /** @brief 链接点击后是否默认交给桌面浏览器打开（http/https/mailto） */
+    property bool openLinksExternally: true
+
+    /** @brief HTML 策略：0=转义显示，1=安全白名单子集，2=原始富文本 */
+    property int htmlPolicy: 0
+    readonly property int htmlPolicyEscape: 0
+    readonly property int htmlPolicySafeSubset: 1
+    readonly property int htmlPolicyRaw: 2
+
+    /**
+     * @brief 行内节点钩子：{ type: function(node, defaultHtml) => html }
+     *
+     * 可用键：text / strong / emphasis / strikethrough / code / link / image /
+     * htmlInline / footnoteReference / mathInline / mathBlock / softbreak /
+     * linebreak。返回字符串会替换默认片段，返回 undefined 则保留默认。
+     */
+    property var inlineHooks: ({})
+
+    /** @brief 当前脚注定义 item 映射（index -> QML item） */
+    property var _footnoteMap: ({})
+
+    MarkdownResourceResolver {
+        id: _resourceResolver
+    }
 
     /** @brief 渲染区域背景色 */
     property color bgColor: "#f4f9ff"
@@ -53,6 +85,7 @@ Flickable {
             property real  radius: 3
             property int   hPadding: 4
             property int   vPadding: 1
+            property string fontFamily: "monospace"
         }
 
         property QtObject strongStyle: QtObject {
@@ -122,6 +155,7 @@ Flickable {
             property int   padding: 12
             property int   topMargin: 8
             property int   bottomMargin: 8
+            property string fontFamily: "monospace"
         }
 
         property QtObject blockQuoteStyle: QtObject {
@@ -161,6 +195,7 @@ Flickable {
             property int   cellPadding: 8
             property int   topMargin: 8
             property int   bottomMargin: 8
+            property real  maxColumnWidth: 360
         }
 
         property QtObject thematicBreakStyle: QtObject {
@@ -181,6 +216,8 @@ Flickable {
         property QtObject htmlBlockStyle: QtObject {
             property color color: markStyle.textColor
             property int   fontSize: markStyle.baseFontSize
+            property int   topMargin: 0
+            property int   bottomMargin: 8
         }
 
         property QtObject htmlInlineStyle: QtObject {
@@ -191,6 +228,13 @@ Flickable {
         property QtObject footnoteDefinitionStyle: QtObject {
             property color color: markStyle.textColor
             property int   fontSize: markStyle.baseFontSize
+            property int   topMargin: 8
+            property int   bottomMargin: 4
+        }
+
+        property QtObject mathBlockStyle: QtObject {
+            property int topMargin: 4
+            property int bottomMargin: 8
         }
 
         property QtObject softbreakStyle: QtObject { }
@@ -236,8 +280,190 @@ Flickable {
         "footnote_reference":  "MarkNodeFootnoteReference.qml",
         "softbreak":           "MarkNodeSoftbreak.qml",
         "linebreak":           "MarkNodeLinebreak.qml",
+        "math_inline":         "MarkNodeMathInline.qml",
         "unknown":             "MarkNodeUnknown.qml"
     })
+
+    // -----------------------------------------------------------------------
+    // 节点渲染回调与交互信号
+    // -----------------------------------------------------------------------
+
+    signal linkActivated(var node, string url)
+    signal imageClicked(var node, string url)
+    signal footnoteActivated(int index, var node)
+    signal tasklistToggled(var node, bool checked)
+
+    property var documentNodeCallback: null
+    property var paragraphNodeCallback: null
+    property var headingNodeCallback: null
+    property var textNodeCallback: null
+    property var linkNodeCallback: null
+    property var imageNodeCallback: null
+    property var listNodeCallback: null
+    property var itemNodeCallback: null
+    property var codeBlockNodeCallback: null
+    property var codeNodeCallback: null
+    property var blockQuoteNodeCallback: null
+    property var thematicBreakNodeCallback: null
+    property var tableNodeCallback: null
+    property var tableHeaderNodeCallback: null
+    property var tableRowNodeCallback: null
+    property var tableCellNodeCallback: null
+    property var strongNodeCallback: null
+    property var emphasisNodeCallback: null
+    property var strikethroughNodeCallback: null
+    property var htmlBlockNodeCallback: null
+    property var htmlInlineNodeCallback: null
+    property var footnoteDefinitionNodeCallback: null
+    property var footnoteReferenceNodeCallback: null
+    property var softbreakNodeCallback: null
+    property var linebreakNodeCallback: null
+    property var mathInlineNodeCallback: null
+    property var mathBlockNodeCallback: null
+    property var unknownNodeCallback: null
+
+    /** @brief 供 C++ MarkdownInlineRenderer 使用的行内样式快照 */
+    function inlineStyleConfig() {
+        var s = markStyle
+        return {
+            textColor: String(s.textStyle.color),
+            baseFontSize: s.baseFontSize,
+            paragraphFontSize: s.paragraphStyle.fontSize,
+            linkColor: String(s.linkStyle.color),
+            linkUnderline: s.linkStyle.underline,
+            codeColor: String(s.codeStyle.color),
+            codeBackground: String(s.codeStyle.background),
+            codeFontFamily: s.codeStyle.fontFamily,
+            strongColor: String(s.strongStyle.color),
+            strongBold: s.strongStyle.bold,
+            emphasisColor: String(s.emphasisStyle.color),
+            emphasisItalic: s.emphasisStyle.italic,
+            strikethroughColor: String(s.strikethroughStyle.color),
+            strikethroughStrikeout: s.strikethroughStyle.strikeout,
+            imageMaxWidth: s.imageStyle.maxWidth,
+            imageMaxHeight: s.imageStyle.maxHeight,
+            h1Size: s.headingStyle.h1Size,
+            h2Size: s.headingStyle.h2Size,
+            h3Size: s.headingStyle.h3Size,
+            h4Size: s.headingStyle.h4Size,
+            h5Size: s.headingStyle.h5Size,
+            h6Size: s.headingStyle.h6Size,
+            htmlInlineColor: String(s.htmlInlineStyle.color),
+            footnoteReferenceColor: String(s.footnoteReferenceStyle.color)
+        }
+    }
+
+    /** @brief Resolve a possibly relative resource URL with platform-aware QUrl rules. */
+    function resolveResourceUrl(url, base) {
+        var raw = url === undefined || url === null ? "" : String(url).trim()
+        if (!raw)
+            return ""
+        var baseText = base !== undefined && base !== null
+            ? String(base) : (baseUrl ? baseUrl.toString() : "")
+        var resolved = _resourceResolver.resolveResourceUrl(raw, baseText)
+        return resolved ? String(resolved) : ""
+    }
+
+    /** @brief Resolve a safe image path/URL to a cross-platform QUrl string. */
+    function resolveImageUrl(url) {
+        if (!isSafeImageUrl(url))
+            return ""
+        return resolveResourceUrl(url, baseUrl ? baseUrl.toString() : "")
+    }
+
+    /** @brief Sanitize raw HTML using the rich-text whitelist. */
+    function sanitizeHtml(html) {
+        var text = html === undefined || html === null ? "" : String(html)
+        return _resourceResolver.sanitizeHtml(text, baseUrl ? baseUrl.toString() : "")
+    }
+
+    function _callbackNameForType(type) {
+        switch (type) {
+        case "document": return "documentNodeCallback"
+        case "paragraph": return "paragraphNodeCallback"
+        case "heading": return "headingNodeCallback"
+        case "text": return "textNodeCallback"
+        case "link": return "linkNodeCallback"
+        case "image": return "imageNodeCallback"
+        case "list": return "listNodeCallback"
+        case "item":
+        case "tasklist": return "itemNodeCallback"
+        case "code_block": return "codeBlockNodeCallback"
+        case "code": return "codeNodeCallback"
+        case "block_quote": return "blockQuoteNodeCallback"
+        case "thematic_break": return "thematicBreakNodeCallback"
+        case "table": return "tableNodeCallback"
+        case "table_header": return "tableHeaderNodeCallback"
+        case "table_row": return "tableRowNodeCallback"
+        case "table_cell": return "tableCellNodeCallback"
+        case "strong": return "strongNodeCallback"
+        case "emph": return "emphasisNodeCallback"
+        case "strikethrough": return "strikethroughNodeCallback"
+        case "html_block": return "htmlBlockNodeCallback"
+        case "html_inline": return "htmlInlineNodeCallback"
+        case "footnote_definition": return "footnoteDefinitionNodeCallback"
+        case "footnote_reference": return "footnoteReferenceNodeCallback"
+        case "math_inline": return "mathInlineNodeCallback"
+        case "math_block": return "mathBlockNodeCallback"
+        case "softbreak": return "softbreakNodeCallback"
+        case "linebreak": return "linebreakNodeCallback"
+        default: return "unknownNodeCallback"
+        }
+    }
+
+    /** @brief Central block-node callback dispatcher used by MarkNodeComponent. */
+    function notifyNodeRendered(node, item) {
+        if (!node || !item)
+            return
+        var key = _callbackNameForType(node.type)
+        var cb = root[key]
+        if (typeof cb === "function")
+            cb(item)
+    }
+
+    function registerFootnote(index, item) {
+        if (index > 0)
+            _footnoteMap[index] = item
+    }
+
+    function unregisterFootnote(index, item) {
+        if (index > 0 && _footnoteMap[index] === item)
+            delete _footnoteMap[index]
+    }
+
+    function scrollToFootnote(index) {
+        var item = _footnoteMap[index]
+        if (!item)
+            return
+        var pos = item.mapToItem(contentItem, 0, 0)
+        var target = Math.max(0, pos.y - 16)
+        if (contentHeight > height)
+            contentY = Math.min(target, Math.max(0, contentHeight - height))
+        else
+            contentY = target
+    }
+
+    function activateFootnote(index, node) {
+        footnoteActivated(index, node)
+        scrollToFootnote(index)
+    }
+
+    function activateLink(url, node) {
+        if (url === undefined || url === null)
+            return
+        var value = String(url).trim()
+        linkActivated(node, value)
+        if (openLinksExternally && isSafeUrl(value))
+            Qt.openUrlExternally(value)
+    }
+
+    function activateImage(url, node) {
+        imageClicked(node, String(url === undefined || url === null ? "" : url))
+    }
+
+    function activateTasklist(node, checked) {
+        tasklistToggled(node, checked)
+    }
 
     // -----------------------------------------------------------------------
     // 主题切换函数

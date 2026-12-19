@@ -24,7 +24,29 @@ Loader {
             root.setSource("")
     }
 
-    Component.onCompleted: _load()
-    onNodeChanged: _load()
-    onRenderMarkChanged: _load()
+    function _dispatchCallback() {
+        if (!item || !renderMark)
+            return
+        if (renderMark.notifyNodeRendered)
+            renderMark.notifyNodeRendered(node, item)
+    }
+
+    property bool _ready: false
+
+    Component.onCompleted: {
+        _ready = true
+        _load()
+    }
+    onNodeChanged: {
+        if (_ready)
+            _load()
+    }
+    onRenderMarkChanged: {
+        if (_ready)
+            _load()
+    }
+    onStatusChanged: {
+        if (status === Loader.Ready)
+            Qt.callLater(_dispatchCallback)
+    }
 }
