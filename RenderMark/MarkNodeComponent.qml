@@ -15,6 +15,10 @@ Loader {
 
     required property MarkRenderHost renderMark
 
+    /** Width passed down to block components when wrapContent is enabled. */
+    property real availableWidth: renderMark && renderMark.wrapContent
+        ? renderMark.width : -1
+
     /** 按当前 node.type 取渲染文件，并在创建时注入属性 */
     function _load() {
         var url = root.renderMark.nodeSources[root.node.type] || ""
@@ -44,6 +48,10 @@ Loader {
     onRenderMarkChanged: {
         if (_ready)
             _load()
+    }
+    onLoaded: {
+        if (item && item.availableWidth !== undefined)
+            item.availableWidth = Qt.binding(function() { return root.availableWidth })
     }
     onStatusChanged: {
         if (status === Loader.Ready)

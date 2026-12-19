@@ -148,11 +148,43 @@ TestCase {
         longBlock.destroy()
     }
 
-    function test_raw_html_escaped() {
-        var item = create("<b>raw</b>")
+    function test_raw_html_escaped_when_configured() {
+        var item = renderComponent.createObject(this)
+        item.htmlPolicy = item.htmlPolicyEscape
+        item.markdown = "<b>raw</b>"
+        wait(80)
         var out = []
         collectText(item, out)
         verify(out.join("").indexOf("&lt;b&gt;raw&lt;/b&gt;") >= 0)
+        item.destroy()
+    }
+
+    function test_raw_html_safe_subset_is_default() {
+        var item = create("a <b>bold</b> b")
+        var out = []
+        collectText(item, out)
+        var html = out.join("")
+        verify(html.indexOf("bold") >= 0)
+        verify(html.indexOf("&lt;b") < 0)
+        verify(html.indexOf("font-weight:700") >= 0)
+        item.destroy()
+    }
+
+    function test_ordered_list_preserves_zero_start() {
+        var item = create("0. zero\n1. one")
+        var out = []
+        collectText(item, out)
+        var text = out.join("\n")
+        verify(text.indexOf("0.") >= 0)
+        verify(text.indexOf("1.") >= 0)
+        item.destroy()
+    }
+
+    function test_fenced_code_language_is_first_info_word() {
+        var item = create("``` cpp extra\nint x;\n```")
+        var blocks = item.tree.findAll("code_block")
+        compare(blocks.length, 1)
+        compare(blocks[0].language, "cpp")
         item.destroy()
     }
 

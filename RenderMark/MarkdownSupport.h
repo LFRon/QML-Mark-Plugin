@@ -22,6 +22,16 @@ RENDERMARK_EXPORT QString escapeAttr(const QString &text);
 /** @brief True when a link may be handed to the desktop opener. */
 RENDERMARK_EXPORT bool isSafeLinkUrl(const QString &url);
 
+/**
+ * @brief True when a link destination may be emitted into rich text.
+ *
+ * CommonMark allows relative links, fragments and arbitrary URI schemes.
+ * Rendering accepts those while still rejecting active-content schemes such
+ * as javascript:/vbscript:, data: and local file: URLs. Opening a link in a
+ * desktop browser remains governed by the stricter isSafeLinkUrl().
+ */
+RENDERMARK_EXPORT bool isRenderableLinkUrl(const QString &url);
+
 /** @brief True when an image URL uses a safe, supported scheme. */
 RENDERMARK_EXPORT bool isSafeImageUrl(const QString &url);
 
@@ -40,6 +50,8 @@ RENDERMARK_EXPORT QUrl resolveResourceUrl(const QString &rawUrl, const QUrl &bas
  * Removes scripts/styles and event handlers, validates links/images and keeps
  * a conservative whitelist of formatting/table tags.
  */
-RENDERMARK_EXPORT QString sanitizeHtml(const QString &html, const QUrl &baseUrl = QUrl());
+RENDERMARK_EXPORT QString sanitizeHtml(const QString &html,
+                                      const QUrl &baseUrl = QUrl(),
+                                      bool allowRemoteImages = true);
 
 } // namespace MarkdownSupport

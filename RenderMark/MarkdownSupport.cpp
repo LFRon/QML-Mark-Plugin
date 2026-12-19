@@ -62,6 +62,27 @@ bool isSafeLinkUrl(const QString &url)
     return safeRe.match(value).hasMatch();
 }
 
+bool isRenderableLinkUrl(const QString &url)
+{
+    const QString value = url.trimmed();
+    if (value.isEmpty())
+        return false;
+    for (const QChar c : value) {
+        if (c.unicode() < 0x20)
+            return false;
+    }
+    static const QRegularExpression schemeRe(
+        QStringLiteral("^([a-zA-Z][a-zA-Z0-9+.-]*):"));
+    const QRegularExpressionMatch match = schemeRe.match(value);
+    if (!match.hasMatch())
+        return true;
+    const QString scheme = match.captured(1).toLower();
+    return scheme != QStringLiteral("javascript")
+        && scheme != QStringLiteral("vbscript")
+        && scheme != QStringLiteral("file")
+        && scheme != QStringLiteral("data");
+}
+
 bool isSafeImageUrl(const QString &url)
 {
     const QString value = url.trimmed();
@@ -187,10 +208,15 @@ bool isAllowedTag(const QString &name)
         QStringLiteral("ol"), QStringLiteral("li"), QStringLiteral("h1"),
         QStringLiteral("h2"), QStringLiteral("h3"), QStringLiteral("h4"),
         QStringLiteral("h5"), QStringLiteral("h6"), QStringLiteral("table"),
+        QStringLiteral("caption"), QStringLiteral("col"), QStringLiteral("colgroup"),
         QStringLiteral("thead"), QStringLiteral("tbody"), QStringLiteral("tfoot"),
         QStringLiteral("tr"), QStringLiteral("th"), QStringLiteral("td"),
         QStringLiteral("img"), QStringLiteral("sub"), QStringLiteral("sup"),
-        QStringLiteral("section")
+        QStringLiteral("section"), QStringLiteral("address"), QStringLiteral("big"),
+        QStringLiteral("center"), QStringLiteral("cite"), QStringLiteral("dfn"),
+        QStringLiteral("dl"), QStringLiteral("dt"), QStringLiteral("dd"),
+        QStringLiteral("q"), QStringLiteral("samp"), QStringLiteral("small"),
+        QStringLiteral("tt"), QStringLiteral("var")
     };
     return allowed.contains(name);
 }
@@ -199,6 +225,20 @@ bool isVoidTag(const QString &name)
 {
     return name == QStringLiteral("br") || name == QStringLiteral("hr")
            || name == QStringLiteral("img");
+}
+
+// GFM tagfilter: these tags change how nested HTML is parsed, so their
+// leading '<' is escaped instead of being emitted as markup.
+bool isFilteredHtmlTag(const QString &name)
+{
+    static const QSet<QString> filtered = {
+        QStringLiteral("title"), QStringLiteral("textarea"),
+        QStringLiteral("style"), QStringLiteral("xmp"),
+        QStringLiteral("iframe"), QStringLiteral("noembed"),
+        QStringLiteral("noframes"), QStringLiteral("script"),
+        QStringLiteral("plaintext")
+    };
+    return filtered.contains(name);
 }
 
 QString sanitizeStyle(const QString &style)
@@ -238,13 +278,15 @@ QString sanitizeStyle(const QString &style)
 QString sanitizeTagAttributes(const QString &tagName,
                               const QHash<QString, QString> &attrs,
                               bool *selfClosing,
-                              const QUrl &baseUrl)
+                              const QUrl &baseUrl,
+                              bool allowRemoteImages)
 {
     QString out = QStringLiteral("<") + tagName;
 
     if (tagName == QStringLiteral("a")) {
         const QString href = unescapeAttrValue(attrs.value(QStringLiteral("href")));
-        if (isSafeLinkUrl(href))
+        if (attrs.contains(QStringLiteral("href"))
+            && (href.trimmed().isEmpty() || isRenderableLinkUrl(href)))
             out += QStringLiteral(" href=\"") + escapeAttr(href.trimmed()) + QLatin1Char('"');
         if (attrs.contains(QStringLiteral("title")))
             out += QStringLiteral(" title=\"")
@@ -254,7 +296,10 @@ QString sanitizeTagAttributes(const QString &tagName,
         const QString rawSrc = unescapeAttrValue(attrs.value(QStringLiteral("src")));
         if (isSafeImageUrl(rawSrc)) {
             const QUrl resolved = resolveResourceUrl(rawSrc, baseUrl);
-            if (!resolved.isEmpty())
+            const QString scheme = resolved.scheme().toLower();
+            const bool remote = scheme == QStringLiteral("http")
+                || scheme == QStringLiteral("https");
+            if (!resolved.isEmpty() && (allowRemoteImages || !remote))
                 out += QStringLiteral(" src=\"") + escapeAttr(resolved.toString())
                        + QLatin1Char('"');
         }
@@ -305,7 +350,8 @@ QString sanitizeTagAttributes(const QString &tagName,
 
 } // namespace
 
-QString sanitizeHtml(const QString &html, const QUrl &baseUrl)
+QString sanitizeHtml(const QString &html, const QUrl &baseUrl,
+                     bool allowRemoteImages)
 {
     QString out;
     out.reserve(html.size());
@@ -348,6 +394,13 @@ QString sanitizeHtml(const QString &html, const QUrl &baseUrl)
         }
         const QString tagName = html.mid(nameStart, nameEnd - nameStart).toLower();
 
+        // GFM tagfilter: escape the leading '<' and leave the tag text visible.
+        if (isFilteredHtmlTag(tagName)) {
+            out += QStringLiteral("&lt;");
+            ++i;
+            continue;
+        }
+
         // Find the end of the tag while respecting quoted attributes.
         int tagEnd = nameEnd;
         QChar quote;
@@ -375,16 +428,6 @@ QString sanitizeHtml(const QString &html, const QUrl &baseUrl)
             continue;
         }
 
-        if (tagName == QStringLiteral("script") || tagName == QStringLiteral("style")) {
-            static const QRegularExpression closeRe(
-                QStringLiteral("</\\s*(script|style)\\s*>"),
-                QRegularExpression::CaseInsensitiveOption);
-            const int closeStart = tagEnd + 1;
-            const QRegularExpressionMatch match = closeRe.match(html.mid(closeStart));
-            i = match.hasMatch() ? closeStart + match.capturedEnd() : n;
-            continue;
-        }
-
         const QString attrText = html.mid(nameEnd, tagEnd - nameEnd);
         const bool selfClosing = attrText.trimmed().endsWith(QLatin1Char('/'));
         QHash<QString, QString> attrs;
@@ -404,8 +447,19 @@ QString sanitizeHtml(const QString &html, const QUrl &baseUrl)
         }
 
         if (isAllowedTag(tagName)) {
+            if (tagName == QStringLiteral("img") && !allowRemoteImages) {
+                const QString rawSrc = unescapeAttrValue(attrs.value(QStringLiteral("src")));
+                const QUrl resolved = resolveResourceUrl(rawSrc, baseUrl);
+                const QString scheme = resolved.scheme().toLower();
+                if (scheme == QStringLiteral("http") || scheme == QStringLiteral("https")) {
+                    out += escapeTextKeepEntities(attrs.value(QStringLiteral("alt")));
+                    i = tagEnd + 1;
+                    continue;
+                }
+            }
             bool selfClose = selfClosing;
-            out += sanitizeTagAttributes(tagName, attrs, &selfClose, baseUrl);
+            out += sanitizeTagAttributes(tagName, attrs, &selfClose, baseUrl,
+                                         allowRemoteImages);
         }
         i = tagEnd + 1;
     }

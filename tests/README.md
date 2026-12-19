@@ -7,11 +7,12 @@ that matter for a chat surface rather than the HTML output of a browser:
   source loading, raw HTML escaping, dangerous JavaScript links, and
   dynamic/full render mode switching;
 - `tst_render_inline.qml` — inline image resources (file/data), inline
-  `$...$` / `\(...\)` math, footnote references, inline hooks/callbacks and
-  HTML policy escape/safe-subset behavior;
-- `tst_render_blocks.qml` — HTML blocks, ordered-list delimiters, nested
-  bullet glyphs, ordered task lists, table cell callbacks/wrapping, numbered
-  footnote definitions and style margins;
+  `$...$` / `\(...\)` math, footnote references, inline hooks/callbacks,
+  relative/unsafe links and HTML policy escape/safe-subset behavior;
+- `tst_render_blocks.qml` — HTML blocks (safe subset by default), ordered-list
+  delimiters and zero start, nested bullet glyphs, ordered task lists, table
+  cell callbacks/wrapping, native Mermaid flowchart rendering/fallback,
+  numbered footnote definitions and style margins;
 - `tst_render_cjk.qml` — CJK strong/emphasis and non-regression cases for the
   CJK-friendly cmark-gfm fork;
 - `tst_render_math.qml` — `$$...$$` and `\[...\]` block formulas, MathML

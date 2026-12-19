@@ -19,6 +19,9 @@ Item {
     required property MarkRenderHost renderMark
 
     readonly property var astStyle: renderMark.style
+    property real availableWidth: -1
+    readonly property bool wraps: renderMark && renderMark.wrapContent
+        && root.availableWidth > 0
     readonly property string code: root.node.content
     readonly property string language: root.node.language
     readonly property real topMargin: astStyle.codeBlockStyle.topMargin
@@ -33,14 +36,16 @@ Item {
         codeEdit.deselect()
     }
 
-    width: codeRect.width
+    width: root.wraps ? root.availableWidth : codeRect.width
     implicitHeight: topMargin + codeRect.height + bottomMargin
     height: implicitHeight
 
     Rectangle {
         id: codeRect
         y: root.topMargin
-        width: contentColumn.implicitWidth + root.padding * 2
+        width: root.wraps
+            ? root.availableWidth
+            : contentColumn.implicitWidth + root.padding * 2
         height: contentColumn.implicitHeight + root.padding * 2
         color: root.astStyle.codeBlockStyle.background
         radius: root.astStyle.codeBlockStyle.radius
@@ -49,6 +54,9 @@ Item {
             id: contentColumn
             x: root.padding
             y: root.padding
+            width: root.wraps
+                ? Math.max(0, codeRect.width - root.padding * 2)
+                : implicitWidth
             spacing: 6
 
             RowLayout {
@@ -103,12 +111,14 @@ Item {
 
             Flickable {
                 id: codeFlick
-                width: codeEdit.width
+                width: root.wraps ? contentColumn.width : codeEdit.width
                 height: codeEdit.height
                 contentWidth: codeEdit.width
                 contentHeight: codeEdit.height
-                clip: true
+                clip: root.wraps
+                interactive: root.wraps && codeEdit.width > width
                 flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
 
                 TextEdit {
                     id: codeEdit

@@ -17,14 +17,31 @@ Flickable {
     /** @brief 是否把软换行解析为硬换行 */
     property bool hardBreaks: false
 
+    /**
+     * @brief Wrap block and inline content to the host width.
+     *
+     * The default document-viewer behaviour lets long lines expand and pan
+     * horizontally. Chat surfaces set this to true so paragraphs, headings,
+     * quotes and lists wrap inside the transcript column.
+     */
+    property bool wrapContent: false
+
+    /** @brief Allow http(s) images. Disable on surfaces that must stay offline. */
+    property bool allowRemoteImages: true
+
     /** @brief 段落内软换行是否显示为可见换行（默认 false，按空格处理） */
     property bool preserveSoftBreaks: false
 
     /** @brief 链接点击后是否默认交给桌面浏览器打开（http/https/mailto） */
     property bool openLinksExternally: true
 
-    /** @brief HTML 策略：0=转义显示，1=安全白名单子集，2=原始富文本 */
-    property int htmlPolicy: 0
+    /**
+     * @brief HTML policy.
+     *
+     * 0 = escape all markup, 1 = sanitized rich-text subset (default, matching
+     * CommonMark raw HTML while stripping active content), 2 = raw rich text.
+     */
+    property int htmlPolicy: 1
     readonly property int htmlPolicyEscape: 0
     readonly property int htmlPolicySafeSubset: 1
     readonly property int htmlPolicyRaw: 2
@@ -70,6 +87,7 @@ Flickable {
         property QtObject textStyle: QtObject {
             property color color: markStyle.textColor
             property int   fontSize: markStyle.baseFontSize
+            property real  lineHeight: 1.0
         }
 
         property QtObject linkStyle: QtObject {
@@ -127,6 +145,7 @@ Flickable {
         property QtObject paragraphStyle: QtObject {
             property color color: markStyle.textColor
             property int   fontSize: markStyle.baseFontSize
+            property real  lineHeight: 1.0
             property color background: "transparent"
             property int   topMargin: 0
             property int   bottomMargin: 8
@@ -134,6 +153,7 @@ Flickable {
 
         property QtObject headingStyle: QtObject {
             property color color: markStyle.textColor
+            property real  lineHeight: 1.0
             property color background: "transparent"
             property int   h1Size: markStyle.baseFontSize * 2.0
             property int   h2Size: markStyle.baseFontSize * 1.75
@@ -148,6 +168,7 @@ Flickable {
         property QtObject codeBlockStyle: QtObject {
             property color color: markStyle.textColor
             property int   fontSize: markStyle.baseFontSize
+            property real  lineHeight: 1.0
             property color background: "#f8fafc"
             property color langLabelColor: markStyle.textColor
             property color langLabelBackground: Qt.rgba(0, 0, 0, 0.05)
@@ -190,6 +211,8 @@ Flickable {
         property QtObject tableStyle: QtObject {
             property color borderColor: "#e2e8f0"
             property int   borderWidth: 1
+            property real  lineHeight: 1.0
+            property int   fontSize: markStyle.baseFontSize
             property color headerBg: "#f8fafc"
             property color cellBg: "transparent"
             property int   cellPadding: 8
@@ -275,6 +298,7 @@ Flickable {
         "emph":                "MarkNodeEmphasis.qml",
         "strikethrough":       "MarkNodeStrikethrough.qml",
         "html_block":          "MarkNodeHtmlBlock.qml",
+        "mermaid_block":       "MarkNodeMermaidBlock.qml",
         "html_inline":         "MarkNodeHtmlInline.qml",
         "footnote_definition": "MarkNodeFootnoteDefinition.qml",
         "footnote_reference":  "MarkNodeFootnoteReference.qml",
@@ -314,6 +338,7 @@ Flickable {
     property var emphasisNodeCallback: null
     property var strikethroughNodeCallback: null
     property var htmlBlockNodeCallback: null
+    property var mermaidBlockNodeCallback: null
     property var htmlInlineNodeCallback: null
     property var footnoteDefinitionNodeCallback: null
     property var footnoteReferenceNodeCallback: null
@@ -373,9 +398,11 @@ Flickable {
     }
 
     /** @brief Sanitize raw HTML using the rich-text whitelist. */
-    function sanitizeHtml(html) {
+    function sanitizeHtml(html, allowRemote) {
         var text = html === undefined || html === null ? "" : String(html)
-        return _resourceResolver.sanitizeHtml(text, baseUrl ? baseUrl.toString() : "")
+        var remote = allowRemote === undefined ? root.allowRemoteImages : !!allowRemote
+        return _resourceResolver.sanitizeHtml(text, baseUrl ? baseUrl.toString() : "",
+                                              remote)
     }
 
     function _callbackNameForType(type) {
@@ -401,6 +428,7 @@ Flickable {
         case "emph": return "emphasisNodeCallback"
         case "strikethrough": return "strikethroughNodeCallback"
         case "html_block": return "htmlBlockNodeCallback"
+        case "mermaid_block": return "mermaidBlockNodeCallback"
         case "html_inline": return "htmlInlineNodeCallback"
         case "footnote_definition": return "footnoteDefinitionNodeCallback"
         case "footnote_reference": return "footnoteReferenceNodeCallback"

@@ -29,12 +29,12 @@ The following fixtures were rendered with `markdown-it` 15.0.3 using
 
 | Area | markdown-it behaviour | RenderMark target |
 | --- | --- | --- |
-| Raw HTML | `html: false` escapes `<em>` as text | escape HTML unless a future whitelist is added |
+| Raw HTML | renders raw HTML unless `html: false` escapes `<em>` as text | default `htmlPolicySafeSubset` sanitizes and renders the safe rich-text subset; `htmlPolicyEscape` is opt-in |
 | Links | rejects `javascript:`, `vbscript:`, `file:`, and most `data:` URLs | additionally only open `http`, `https`, and `mailto` from chat UI |
 | Tables | emits per-column `text-align:left/center/right` | map `alignments` to the native cell alignment |
 | Task lists | emits disabled checkbox plus label | render a native checkbox plus label |
 | Fenced code | keeps fence language in `language-*` class | keep the language label and code as plain text |
-| Softbreak | emits a source newline inside the paragraph | preserve a visible line break in the native rich-text block |
+| Softbreak | emits a source newline inside the paragraph (browsers render as a space) | default to a space; `preserveSoftBreaks` can show a visible break |
 | Inline code | escapes content and wraps it in `<code>` | escape content and use a monospace inline run |
 | Images | validates the source URL before rendering | constrain to container width and reject unsafe schemes |
 

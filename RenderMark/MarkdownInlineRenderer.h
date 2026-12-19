@@ -79,6 +79,14 @@ public:
      */
     Q_INVOKABLE void rerender();
 
+    /**
+     * @brief Apply a proportional line height to all blocks in the target document.
+     *
+     * TextEdit does not expose a QML lineHeight property, so MarkInlineText
+     * calls this helper after assigning the rendered HTML.
+     */
+    Q_INVOKABLE void applyLineHeight(qreal multiplier);
+
 signals:
     void nodeChanged();
     void renderMarkChanged();

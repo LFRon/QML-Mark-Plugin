@@ -18,21 +18,34 @@ Item {
     required property MarkRenderHost renderMark
 
     readonly property var astStyle: renderMark.style
+    property real availableWidth: -1
     readonly property string resolvedSource: {
         if (!root.node.url)
             return ""
         if (!root.renderMark.isSafeImageUrl(root.node.url))
             return ""
+        var resolved = ""
         if (root.renderMark.resolveImageUrl) {
-            let resolved = root.renderMark.resolveImageUrl(root.node.url)
-            return resolved ? String(resolved) : ""
+            resolved = root.renderMark.resolveImageUrl(root.node.url)
+            resolved = resolved ? String(resolved) : ""
+        } else {
+            resolved = root.node.url
         }
-        return root.node.url
+        if (!resolved)
+            return ""
+        if (root.renderMark.allowRemoteImages === false
+                && /^https?:/i.test(resolved))
+            return ""
+        return resolved
     }
 
     readonly property real maxImageWidth: {
         var configured = root.astStyle.imageStyle.maxWidth
-        return configured > 0 ? configured : 600
+        if (configured > 0)
+            return configured
+        if (root.availableWidth > 0)
+            return root.availableWidth
+        return 600
     }
     readonly property real maxImageHeight: {
         var configured = root.astStyle.imageStyle.maxHeight

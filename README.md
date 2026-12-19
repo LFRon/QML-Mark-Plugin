@@ -13,8 +13,10 @@
 - **双渲染视图** — 动态渲染 `MarkBlockView` 按可见区域惰性创建块并自管滚动；全量渲染 `MarkBlockRepeater` 一次创建全部块、尺寸随内容；两者共享同一份渲染模型与节点分发
 - **GFM 扩展** — 表格、删除线、任务列表、自动链接、脚注（默认开启，可按引用顺序编号并点击跳转）
 - **数学公式（可选）** — 块级 `$$...$$` / `\[...\]`、行内 `$...$` / `\(...\)` 与 MathML `<math>` 块由 JKQTMathText 原生排版，缺失时回退可读文本；代码块与货币符号不会被误判
+- **Mermaid 流程图（原生）** — ```` ```mermaid ```` 的 `flowchart`/`graph` 常用方向与链式节点由 QML 原生绘制（无 WebEngine/外部进程），不支持的图类型回退为代码块
+- **CommonMark / GFM 对齐** — 默认按标准语义渲染原始 HTML（安全白名单子集，令牌过滤、事件清理与危险 URL 拦截），支持相对/锚点链接、`0.` 起始有序列表、GFM 表格/任务列表/删除线/自动链接/脚注
 - **行内富文本渲染层** — C++ `MarkdownInlineRenderer` 统一处理行内节点、行内图片（本地 / `data:` / 远程资源注入）、脚注上标和行内公式，并保留节点回调与 `inlineHooks`
-- **HTML 安全策略** — `htmlPolicy` 支持转义显示（默认）、白名单安全子集与原始富文本；默认不执行也不丢弃 HTML 块
+- **HTML 安全策略** — `htmlPolicy` 默认使用白名单安全子集（按 CommonMark 语义渲染 HTML，同时移除脚本/事件/危险样式），也可显式选择转义显示或原始富文本
 - **CJK 友好解析（默认）** — 使用修正 emphasis/strikethrough flanking 规则的 cmark-gfm fork
 - **6 套主题** — Daylight / Midnight / Glacier / Caramel / Forest / Neon，运行时切换即时生效
 - **节点组件替换** — 通过 `nodeSources` 替换任意节点的渲染组件
@@ -202,7 +204,7 @@ RenderMark {
 | `footnotes` | 是否解析 GFM 脚注（默认 `true`） |
 | `smartPunctuation` / `hardBreaks` / `validateUtf8` | cmark 解析选项，默认关闭 |
 | `preserveSoftBreaks` | 软换行是否显示为可见换行（默认 `false`，按空格处理） |
-| `htmlPolicy` | `htmlPolicyEscape`（默认）/ `htmlPolicySafeSubset` / `htmlPolicyRaw` |
+| `htmlPolicy` | `htmlPolicySafeSubset`（默认）/ `htmlPolicyEscape` / `htmlPolicyRaw` |
 | `inlineHooks` | 行内节点钩子：`{ type: function(node, defaultHtml) => html }` |
 | `openLinksExternally` | 点击安全链接时是否默认交给系统浏览器（默认 `true`） |
 | `fitContent` | `false`（默认）走动态块视图，按可见区域创建并自管滚动；`true` 走全量块视图，高度跟随内容、滚动交给外层 |

@@ -20,6 +20,9 @@ Item {
     required property MarkRenderHost renderMark
 
     readonly property var astStyle: renderMark.style
+    property real availableWidth: -1
+    readonly property bool wraps: renderMark && renderMark.wrapContent
+        && root.availableWidth > 0
     readonly property real topMargin: astStyle.tableStyle.topMargin
     readonly property real bottomMargin: astStyle.tableStyle.bottomMargin
     readonly property real cellPadding: astStyle.tableStyle.cellPadding
@@ -83,44 +86,58 @@ Item {
         return total
     }
 
-    width: tableGrid.width
-    implicitHeight: topMargin + tableGrid.height + bottomMargin
+    width: root.wraps ? root.availableWidth : tableGrid.width
+    implicitHeight: topMargin + tableFlick.height + bottomMargin
     height: implicitHeight
 
-    GridLayout {
-        id: tableGrid
+    Flickable {
+        id: tableFlick
         y: root.topMargin
-        columns: Math.max(1, root.node.columns)
-        rowSpacing: 0
-        columnSpacing: 0
-        width: root.tableWidth
-        height: implicitHeight
+        width: root.wraps ? root.width : root.tableWidth
+        height: tableGrid.height
+        contentWidth: tableGrid.width
+        contentHeight: tableGrid.height
+        interactive: root.wraps && tableGrid.width > root.width
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        clip: root.wraps
 
-        Repeater {
-            model: root.cellModel
+        GridLayout {
+            id: tableGrid
+            x: 0
+            y: 0
+            columns: Math.max(1, root.node.columns)
+            rowSpacing: 0
+            columnSpacing: 0
+            width: root.tableWidth
+            height: implicitHeight
 
-            MarkNodeComponent {
-                id: cellLoader
-                required property var modelData
-                required property int index
+            Repeater {
+                model: root.cellModel
 
-                node: modelData.cellNode
-                renderMark: root.renderMark
+                MarkNodeComponent {
+                    id: cellLoader
+                    required property var modelData
+                    required property int index
 
-                Layout.preferredWidth: root.colWidths.length > modelData.colIndex
-                    ? root.colWidths[modelData.colIndex] : 48
-                Layout.minimumWidth: Layout.preferredWidth
-                Layout.maximumWidth: Layout.preferredWidth
-                Layout.fillWidth: false
-                Layout.fillHeight: true
-                Layout.preferredHeight: item && item.implicitHeight !== undefined
-                    ? item.implicitHeight : 0
+                    node: modelData.cellNode
+                    renderMark: root.renderMark
 
-                onLoaded: {
-                    if (!item)
-                        return
-                    item.width = Qt.binding(function() { return cellLoader.width })
-                    item.height = Qt.binding(function() { return cellLoader.height })
+                    Layout.preferredWidth: root.colWidths.length > modelData.colIndex
+                        ? root.colWidths[modelData.colIndex] : 48
+                    Layout.minimumWidth: Layout.preferredWidth
+                    Layout.maximumWidth: Layout.preferredWidth
+                    Layout.fillWidth: false
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: item && item.implicitHeight !== undefined
+                        ? item.implicitHeight : 0
+
+                    onLoaded: {
+                        if (!item)
+                            return
+                        item.width = Qt.binding(function() { return cellLoader.width })
+                        item.height = Qt.binding(function() { return cellLoader.height })
+                    }
                 }
             }
         }

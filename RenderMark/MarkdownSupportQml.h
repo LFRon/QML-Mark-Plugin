@@ -25,5 +25,6 @@ public:
     Q_INVOKABLE QString resolveResourceUrl(const QString &url,
                                            const QUrl &baseUrl = QUrl()) const;
     Q_INVOKABLE QString sanitizeHtml(const QString &html,
-                                     const QUrl &baseUrl = QUrl()) const;
+                                     const QUrl &baseUrl = QUrl(),
+                                     bool allowRemoteImages = true) const;
 };

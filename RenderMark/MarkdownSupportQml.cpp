@@ -14,7 +14,8 @@ QString MarkdownResourceResolver::resolveResourceUrl(const QString &url,
 }
 
 QString MarkdownResourceResolver::sanitizeHtml(const QString &html,
-                                               const QUrl &baseUrl) const
+                                               const QUrl &baseUrl,
+                                               bool allowRemoteImages) const
 {
-    return MarkdownSupport::sanitizeHtml(html, baseUrl);
+    return MarkdownSupport::sanitizeHtml(html, baseUrl, allowRemoteImages);
 }

@@ -12,9 +12,10 @@ A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a la
 - **Data model → render model** — `MarkTree` keeps the complete layered structure; `MarkRenderModel` projects it into an ordered block list that views can traverse linearly, decoupling views from the AST shape
 - **Dual render views** — dynamic rendering (`MarkBlockView`) lazily creates visible blocks and owns scrolling; full rendering (`MarkBlockRepeater`) creates every block and sizes to content; both share one render model and node dispatch
 - **GFM extensions** — tables, strikethrough, task lists, autolinks, and footnotes (enabled by default, numbered in reference order with clickable jumps)
+- **Mermaid flowcharts (native)** — fenced `mermaid` `flowchart`/`graph` blocks render with native Qt Quick items and Canvas (no WebEngine or external process); unsupported diagram types fall back to the code block
 - **Math (optional)** — block `$$...$$` / `\[...\]` and inline `$...$` / `\(...\)` typeset natively by JKQTMathText, with a plain-text fallback; code spans and currency are not misdetected
 - **Inline rich-text layer** — C++ `MarkdownInlineRenderer` handles inline nodes, inline images (local / `data:` / remote resources), footnote superscripts and formulas while keeping node callbacks and `inlineHooks`
-- **HTML policy** — `htmlPolicy` supports escaped text (default), a sanitized safe subset and raw rich text; HTML blocks are never silently dropped
+- **HTML policy** — `htmlPolicy` defaults to the sanitized safe subset (renders raw HTML with CommonMark semantics while stripping scripts, event handlers and dangerous styles), with escaped text and raw rich text available explicitly
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
 - **Six themes** — Daylight / Midnight / Glacier / Caramel / Forest / Neon, switched at runtime
 - **Component overrides** — replace any node renderer through `nodeSources`
@@ -202,7 +203,7 @@ RenderMark {
 | `footnotes` | parse GFM footnotes (default `true`) |
 | `smartPunctuation` / `hardBreaks` / `validateUtf8` | cmark parser options, off by default |
 | `preserveSoftBreaks` | render soft line breaks as visible breaks (default `false`, rendered as a space) |
-| `htmlPolicy` | `htmlPolicyEscape` (default) / `htmlPolicySafeSubset` / `htmlPolicyRaw` |
+| `htmlPolicy` | `htmlPolicySafeSubset` (default) / `htmlPolicyEscape` / `htmlPolicyRaw` |
 | `inlineHooks` | inline node hooks: `{ type: function(node, defaultHtml) => html }` |
 | `openLinksExternally` | open safe links with the system browser by default (`true`) |
 | `fitContent` | `false` (default) uses the dynamic block view with lazy creation and owned scrolling; `true` uses the full block view sized to content, handing scrolling to the outer container |

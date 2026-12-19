@@ -16,6 +16,12 @@ Row {
     required property markNodeRow node
     required property MarkRenderHost renderMark
     readonly property var astStyle: renderMark.style
+    property real availableWidth: -1
+    readonly property real layoutWidth: root.availableWidth > 0
+        ? root.availableWidth
+        : (root.renderMark && root.renderMark.wrapContent ? root.renderMark.width : -1)
+    readonly property bool wraps: root.renderMark && root.renderMark.wrapContent
+        && root.layoutWidth > 0
 
     readonly property bool isTasklist: node.isTasklist
     readonly property bool isChecked: node.tasklistChecked
@@ -24,7 +30,7 @@ Row {
     readonly property string orderedMarker: {
         if (!root.isOrderedList)
             return ""
-        let start = root.node.listStart > 0 ? root.node.listStart : 1
+        let start = root.node.listStart >= 0 ? root.node.listStart : 1
         return (start + root.node.indexInParent) + (root.node.listDelimiter || ".")
     }
 
@@ -54,7 +60,7 @@ Row {
     }
 
     spacing: root.astStyle.itemStyle.bulletRightMargin
-    width: marker.width + spacing + contentColumn.width
+    width: root.wraps ? root.layoutWidth : marker.width + spacing + contentColumn.width
     height: Math.max(marker.height, contentColumn.height)
 
     Item {
@@ -112,5 +118,8 @@ Row {
         id: contentColumn
         node: root.node
         renderMark: root.renderMark
+        availableWidth: root.wraps
+            ? Math.max(0, root.layoutWidth - marker.width - root.spacing)
+            : -1
     }
 }

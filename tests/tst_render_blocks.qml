@@ -128,6 +128,65 @@ TestCase {
         item.destroy()
     }
 
+    function test_html_block_safe_subset_hides_tags_and_keeps_text() {
+        var item = renderComponent.createObject(this)
+        item.markdown = "<div>\n  <p>Math \\(x\\) and $not$.</p>\n  <p>Second.</p>\n</div>"
+        wait(120)
+        var text = textOf(item)
+        verify(text.indexOf("Math") >= 0)
+        verify(text.indexOf("Second.") >= 0)
+        verify(item.contentHeight > 30)
+        item.destroy()
+    }
+
+    function test_mermaid_flowchart_renders_natively() {
+        var item = renderComponent.createObject(this)
+        var count = 0
+        item.mermaidBlockNodeCallback = function(nodeItem) { count++ }
+        item.markdown = "```mermaid\nflowchart LR\n  A[\"Before math\"] --> B[\"Mermaid SVG\"] --> C[\"After math\"]\n```"
+        wait(160)
+        var blocks = item.tree.findAll("mermaid_block")
+        compare(blocks.length, 1)
+        compare(count, 1)
+        var text = textOf(item)
+        verify(text.indexOf("Before math") >= 0)
+        verify(text.indexOf("Mermaid SVG") >= 0)
+        verify(text.indexOf("After math") >= 0)
+        verify(item.contentHeight > 30)
+        item.destroy()
+    }
+
+    function test_mermaid_compact_arrow_syntax_renders() {
+        var item = renderComponent.createObject(this)
+        item.markdown = "```mermaid\nflowchart LR\n  A-->B\n```"
+        wait(140)
+        var blocks = item.tree.findAll("mermaid_block")
+        compare(blocks.length, 1)
+        verify(item.contentHeight > 20)
+        item.destroy()
+    }
+
+    function test_mermaid_top_down_layout_renders() {
+        var item = renderComponent.createObject(this)
+        item.markdown = "```mermaid\nflowchart TD\n  Start[\"Start\"] --> End[\"End\"]\n```"
+        wait(140)
+        var text = textOf(item)
+        verify(text.indexOf("Start") >= 0)
+        verify(text.indexOf("End") >= 0)
+        verify(item.contentHeight > 40)
+        item.destroy()
+    }
+
+    function test_mermaid_unsupported_falls_back_to_source() {
+        var item = renderComponent.createObject(this)
+        item.markdown = "```mermaid\nsequenceDiagram\n  A->>B: hello\n```"
+        wait(120)
+        var text = textOf(item)
+        verify(text.indexOf("sequenceDiagram") >= 0)
+        verify(item.contentHeight > 20)
+        item.destroy()
+    }
+
     function test_style_margins_affect_block_height() {
         var item = create("hello")
         var initialHeight = item.contentHeight

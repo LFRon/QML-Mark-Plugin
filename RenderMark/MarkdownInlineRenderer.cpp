@@ -17,6 +17,9 @@
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTextBlock>
+#include <QTextBlockFormat>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QTimer>
 
@@ -317,9 +320,10 @@ struct MarkdownInlineRenderer::RenderContext
     MarkdownInlineRenderer *self = nullptr;
     QObject *renderMark = nullptr;
     QUrl baseUrl;
-    int htmlPolicy = 0;
+    int htmlPolicy = 1;
     bool preserveSoftBreaks = false;
     bool hardBreaks = false;
+    bool allowRemoteImages = true;
     QVariantMap style;
     bool hasHookValue = false;
     QJSValue hooks;
@@ -502,6 +506,31 @@ void MarkdownInlineRenderer::rerender()
     scheduleRender();
 }
 
+void MarkdownInlineRenderer::applyLineHeight(qreal multiplier)
+{
+    if (!_textDocument || multiplier <= 0)
+        return;
+    QTextDocument *doc = _textDocument->textDocument();
+    if (!doc)
+        return;
+    const int height = qRound(multiplier * 100.0);
+    if (height <= 0)
+        return;
+    QTextCursor cursor(doc);
+    cursor.beginEditBlock();
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        QTextBlockFormat format = block.blockFormat();
+        if (format.lineHeightType() == QTextBlockFormat::ProportionalHeight
+            && qRound(format.lineHeight()) == height) {
+            continue;
+        }
+        format.setLineHeight(height, QTextBlockFormat::ProportionalHeight);
+        QTextCursor blockCursor(block);
+        blockCursor.setBlockFormat(format);
+    }
+    cursor.endEditBlock();
+}
+
 QString MarkdownInlineRenderer::effectiveFontSize(RenderContext &ctx) const
 {
     const int level = ctx.headingLevel > 0 ? ctx.headingLevel : _headingLevel;
@@ -599,7 +628,9 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
     } else if (type == QStringLiteral("link")) {
         const QString label = renderChildren(node, ctx, depth + 1);
         const QString href = node.url.trimmed();
-        if (!MarkdownSupport::isSafeLinkUrl(href)) {
+        const bool renderableHref = href.isEmpty()
+            || MarkdownSupport::isRenderableLinkUrl(href);
+        if (!renderableHref) {
             html = label;
         } else {
             const QString linkColor = ctx.styleValue("linkColor", QStringLiteral("#2563eb"));
@@ -620,7 +651,8 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
     } else if (type == QStringLiteral("html_inline")) {
         hookKey = QStringLiteral("htmlInline");
         if (ctx.htmlPolicy == 1)
-            html = MarkdownSupport::sanitizeHtml(node.content, ctx.baseUrl);
+            html = MarkdownSupport::sanitizeHtml(node.content, ctx.baseUrl,
+                                                 ctx.allowRemoteImages);
         else if (ctx.htmlPolicy == 2)
             html = node.content;
         else
@@ -628,7 +660,8 @@ QString MarkdownInlineRenderer::renderNode(const MarkNodeRow &node, RenderContex
     } else if (type == QStringLiteral("html_block")) {
         hookKey = QStringLiteral("htmlBlock");
         if (ctx.htmlPolicy == 1)
-            html = MarkdownSupport::sanitizeHtml(node.content, ctx.baseUrl);
+            html = MarkdownSupport::sanitizeHtml(node.content, ctx.baseUrl,
+                                                 ctx.allowRemoteImages);
         else if (ctx.htmlPolicy == 2)
             html = node.content;
         else
@@ -665,6 +698,11 @@ QString MarkdownInlineRenderer::renderImage(const MarkNodeRow &node, RenderConte
     const QUrl resolved = MarkdownSupport::resolveResourceUrl(rawUrl, ctx.baseUrl);
     if (resolved.isEmpty())
         return fallback;
+    const QString scheme = resolved.scheme().toLower();
+    if (!ctx.allowRemoteImages
+        && (scheme == QStringLiteral("http") || scheme == QStringLiteral("https"))) {
+        return fallback;
+    }
 
     const QString key = resourceKey(QStringLiteral("markdown-image://image/"),
                                     resolved.toString());
@@ -842,6 +880,8 @@ void MarkdownInlineRenderer::renderNow()
         ctx.htmlPolicy = _renderMark->property("htmlPolicy").toInt();
         ctx.preserveSoftBreaks = _renderMark->property("preserveSoftBreaks").toBool();
         ctx.hardBreaks = _renderMark->property("hardBreaks").toBool();
+        const QVariant allowRemoteVar = _renderMark->property("allowRemoteImages");
+        ctx.allowRemoteImages = !allowRemoteVar.isValid() || allowRemoteVar.toBool();
 
         const QVariant hooksVar = _renderMark->property("inlineHooks");
         if (hooksVar.isValid()) {

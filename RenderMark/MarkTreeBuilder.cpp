@@ -164,17 +164,29 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
         const char *info = cmark_node_get_fence_info(node);
         if (info && info[0] != '\0') {
             const QString infoString = QString::fromUtf8(info).trimmed();
+            const QString language = infoString.section(
+                QRegularExpression(QStringLiteral("\\s+")), 0, 0);
             if (infoString.compare(QStringLiteral("math"), Qt::CaseInsensitive) == 0) {
                 row.type = QStringLiteral("math_block");
                 row.content = row.content.trimmed();
                 row.soleMathFormula = row.content;
+            } else if (language.compare(QStringLiteral("mermaid"), Qt::CaseInsensitive) == 0) {
+                // Render fenced mermaid diagrams as a native extension when
+                // possible; the component falls back to the source text for
+                // diagram types it cannot lay out.
+                row.type = QStringLiteral("mermaid_block");
+                row.language = language;
             } else {
-                row.language = infoString;
+                // GFM: the first word of the info string is the language.
+                row.language = language;
             }
         }
     } else if (type == QStringLiteral("html_block")) {
         const QString trimmed = row.content.trimmed();
-        if (trimmed.startsWith(QStringLiteral("<math"), Qt::CaseInsensitive)) {
+        static const QRegularExpression mathRoot(
+            QStringLiteral("^<math(?:\\s|>|/)"),
+            QRegularExpression::CaseInsensitiveOption);
+        if (mathRoot.match(trimmed).hasMatch()) {
             const QString latex = MathRenderer::mathMlToLatex(trimmed);
             if (!latex.isEmpty()) {
                 row.type = QStringLiteral("math_block");

@@ -28,7 +28,18 @@ TextEdit {
     /** Table cells wrap inside their measured column width. */
     property bool wrapLines: false
 
+    /** Width available from the enclosing block when wrapContent is enabled. */
+    property real availableWidth: -1
+
     readonly property var astStyle: renderMark.style
+    readonly property bool wrapToHost: renderMark ? renderMark.wrapContent : false
+    readonly property real resolvedLineHeight: {
+        if (headingLevel > 0)
+            return astStyle.headingStyle.lineHeight
+        if (isTableCell)
+            return astStyle.tableStyle.lineHeight
+        return astStyle.paragraphStyle.lineHeight
+    }
 
     function escapeHtml(value) {
         var text = value === undefined || value === null ? "" : String(value)
@@ -51,6 +62,8 @@ TextEdit {
             case 6: return astStyle.headingStyle.h6Size
             }
         }
+        if (isTableCell && astStyle.tableStyle.fontSize > 0)
+            return astStyle.tableStyle.fontSize
         return astStyle.paragraphStyle.fontSize
     }
 
@@ -60,7 +73,7 @@ TextEdit {
     cursorVisible: false
     activeFocusOnPress: false
     textFormat: TextEdit.RichText
-    wrapMode: wrapLines ? TextEdit.Wrap : TextEdit.NoWrap
+    wrapMode: (wrapLines || wrapToHost) ? TextEdit.Wrap : TextEdit.NoWrap
     textMargin: 0
     padding: 0
     leftPadding: 0
@@ -68,7 +81,7 @@ TextEdit {
     topPadding: 0
     bottomPadding: 0
 
-    width: implicitWidth
+    width: wrapToHost && availableWidth > 0 ? availableWidth : implicitWidth
     height: contentHeight
 
     color: headingLevel > 0 ? astStyle.headingStyle.color : astStyle.paragraphStyle.color
@@ -83,10 +96,21 @@ TextEdit {
         headingLevel: root.headingLevel
         isTableCell: root.isTableCell
         isHeaderCell: root.isHeaderCell
+        availableWidth: (root.wrapToHost || root.wrapLines) ? root.width : 0
         styleConfig: root.renderMark.inlineStyleConfig()
     }
 
     text: inlineRenderer.html
+
+    function applyLineSpacing() {
+        if (!inlineRenderer)
+            return
+        inlineRenderer.applyLineHeight(resolvedLineHeight > 0 ? resolvedLineHeight : 1.0)
+    }
+
+    onTextChanged: Qt.callLater(applyLineSpacing)
+    onResolvedLineHeightChanged: Qt.callLater(applyLineSpacing)
+    Component.onCompleted: Qt.callLater(applyLineSpacing)
 
     onLinkActivated: function(link) {
         if (link.indexOf("footnote://") === 0) {

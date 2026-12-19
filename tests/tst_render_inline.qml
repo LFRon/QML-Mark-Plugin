@@ -156,8 +156,20 @@ TestCase {
         item.destroy()
     }
 
+    function test_relative_links_render_but_active_schemes_do_not() {
+        var item = create("[rel](./doc.md) [frag](#section) [bad](javascript:alert(1))")
+        var html = htmlOf(item)
+        verify(html.indexOf("href=\"./doc.md\"") >= 0)
+        verify(html.indexOf("href=\"#section\"") >= 0)
+        verify(html.indexOf("javascript:") < 0)
+        item.destroy()
+    }
+
     function test_html_policy_escape_and_sanitized_subset() {
-        var escaped = create("a <b onclick=\"evil()\">bold</b> b")
+        var escaped = renderComponent.createObject(this)
+        escaped.htmlPolicy = escaped.htmlPolicyEscape
+        escaped.markdown = "a <b onclick=\"evil()\">bold</b> b"
+        wait(150)
         var escapedHtml = htmlOf(escaped)
         verify(escapedHtml.indexOf("&lt;b") >= 0)
         verify(escapedHtml.indexOf("onclick") >= 0)
