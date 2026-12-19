@@ -190,6 +190,13 @@ if(NOT TARGET libcmark-gfm OR NOT TARGET libcmark-gfm-extensions)
     if(CMARK_GFM_ROOT)
         list(APPEND _cmark_gfm_hints "${CMARK_GFM_ROOT}")
     endif()
+    # Debian/Ubuntu multiarch layouts place libraries in lib/<arch>-linux-gnu;
+    # CMake normally searches them implicitly, but list them explicitly so a
+    # custom CMARK_GFM_ROOT or a minimal toolchain behaves the same way.
+    set(_cmark_gfm_lib_suffixes lib lib64)
+    if(CMAKE_LIBRARY_ARCHITECTURE)
+        list(PREPEND _cmark_gfm_lib_suffixes "lib/${CMAKE_LIBRARY_ARCHITECTURE}")
+    endif()
     find_package(PkgConfig QUIET)
     if(PKG_CONFIG_FOUND)
         pkg_check_modules(CMARK_GFM QUIET libcmark-gfm)
@@ -204,7 +211,7 @@ if(NOT TARGET libcmark-gfm OR NOT TARGET libcmark-gfm-extensions)
         find_library(CMARK_GFM_LIBRARY
             NAMES cmark-gfm libcmark-gfm
             HINTS ${_cmark_gfm_hints} ${CMARK_GFM_LIBRARY_DIRS}
-            PATH_SUFFIXES lib lib64)
+            PATH_SUFFIXES ${_cmark_gfm_lib_suffixes})
         if(NOT CMARK_GFM_INCLUDE_DIR OR NOT CMARK_GFM_LIBRARY)
             message(FATAL_ERROR
                 "cmark-gfm not found. Install the cmark-gfm development package, "
@@ -228,7 +235,7 @@ if(NOT TARGET libcmark-gfm OR NOT TARGET libcmark-gfm-extensions)
         find_library(CMARK_GFM_EXT_LIBRARY
             NAMES cmark-gfm-extensions libcmark-gfm-extensions
             HINTS ${_cmark_gfm_hints} ${CMARK_GFM_EXTENSIONS_LIBRARY_DIRS}
-            PATH_SUFFIXES lib lib64)
+            PATH_SUFFIXES ${_cmark_gfm_lib_suffixes})
         if(NOT CMARK_GFM_EXT_LIBRARY)
             message(FATAL_ERROR
                 "cmark-gfm-extensions not found. Install the cmark-gfm development package, "
@@ -361,9 +368,13 @@ if(MARKQML_ENABLE_TESTS)
         string(JOIN "${_markqml_path_sep}" _markqml_lib_path ${_markqml_test_lib_dirs})
         set(_markqml_test_lib_env "${_markqml_lib_var}=${_markqml_lib_path}${_markqml_path_sep}${_markqml_loader}")
 
+        set(_markqml_test_platform_env "")
+        if(NOT WIN32)
+            set(_markqml_test_platform_env "QT_QPA_PLATFORM=offscreen")
+        endif()
         add_test(NAME RenderMarkQmlTests
             COMMAND ${CMAKE_COMMAND} -E env
-                "QT_QPA_PLATFORM=offscreen"
+                ${_markqml_test_platform_env}
                 "QML2_IMPORT_PATH=${CMAKE_BINARY_DIR}"
                 "${_markqml_test_lib_env}"
                 ${_markqml_qmltestrunner}

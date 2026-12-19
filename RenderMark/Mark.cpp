@@ -100,8 +100,10 @@ int Mark::options() const
 int Mark::effectiveOptions() const
 {
     int options = _options;
+#ifdef CMARK_OPT_FOOTNOTES
     if (_footnotes)
         options |= CMARK_OPT_FOOTNOTES;
+#endif
     if (_smartPunctuation)
         options |= CMARK_OPT_SMART;
     if (_hardBreaks)

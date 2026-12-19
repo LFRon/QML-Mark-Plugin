@@ -1,5 +1,7 @@
 #pragma once
 
+#include "rendermark_export.h"
+
 #include <QColor>
 #include <QImage>
 #include <QSizeF>
@@ -32,8 +34,8 @@ constexpr qint64 kMaxRenderedPixels = 8 * 1024 * 1024;
  * @param error Optional output for a parse/limit error message.
  * @return The rendered image, or a null image for an empty formula.
  */
-QImage renderFormula(const QString &latex, int fontSize, const QColor &color,
-                     int padding, qreal dpr, QSizeF *logicalSize = nullptr,
-                     QString *error = nullptr);
+RENDERMARK_EXPORT QImage renderFormula(const QString &latex, int fontSize, const QColor &color,
+                                       int padding, qreal dpr, QSizeF *logicalSize = nullptr,
+                                       QString *error = nullptr);
 
 } // namespace MathRenderer

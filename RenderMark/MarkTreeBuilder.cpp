@@ -70,15 +70,19 @@ InlineStyle childStyle(const InlineStyle &style, const QString &type, int headin
 QString nodeType(cmark_node *node)
 {
     // 0.29.0.gfm.14 的 cmark_node_get_type_string() 尚未覆盖脚注枚举，
-    // 这里按节点枚举显式补回，避免脚注落入 unknown。
+    // 这里按节点枚举显式补回，避免脚注落入 unknown。对不支持脚注的旧
+    // cmark-gfm 头文件保持可编译。
+#ifdef CMARK_OPT_FOOTNOTES
     switch (cmark_node_get_type(node)) {
     case CMARK_NODE_FOOTNOTE_DEFINITION:
         return QStringLiteral("footnote_definition");
     case CMARK_NODE_FOOTNOTE_REFERENCE:
         return QStringLiteral("footnote_reference");
     default:
-        return QString::fromUtf8(cmark_node_get_type_string(node));
+        break;
     }
+#endif
+    return QString::fromUtf8(cmark_node_get_type_string(node));
 }
 
 QVariantList readAlignments(cmark_node *node, int columns)
@@ -181,6 +185,7 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
     if (type == QStringLiteral("tasklist"))
         row.tasklistChecked = cmark_gfm_extensions_get_tasklist_item_checked(node);
 
+#ifdef CMARK_OPT_FOOTNOTES
     if (type == QStringLiteral("footnote_definition")) {
         row.footnoteLabel = row.content;
     } else if (type == QStringLiteral("footnote_reference")) {
@@ -193,6 +198,7 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
                 row.footnoteLabel = QString::fromUtf8(label);
         }
     }
+#endif
 
     QVariantList alignments = inheritedAlignments;
     bool childHeaderRow = false;
