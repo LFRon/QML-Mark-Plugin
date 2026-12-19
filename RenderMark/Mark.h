@@ -23,6 +23,10 @@ class RENDERMARK_EXPORT Mark : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(bool footnotes READ footnotes WRITE setFootnotes NOTIFY footnotesChanged)
+    Q_PROPERTY(bool smartPunctuation READ smartPunctuation WRITE setSmartPunctuation NOTIFY smartPunctuationChanged)
+    Q_PROPERTY(bool hardBreaks READ hardBreaks WRITE setHardBreaks NOTIFY hardBreaksChanged)
+    Q_PROPERTY(bool validateUtf8 READ validateUtf8 WRITE setValidateUtf8 NOTIFY validateUtf8Changed)
 public:
     explicit Mark(QObject *parent = nullptr);
     ~Mark() override;
@@ -74,6 +78,30 @@ public:
      */
     int options() const;
 
+    bool footnotes() const;
+    void setFootnotes(bool enabled);
+
+    bool smartPunctuation() const;
+    void setSmartPunctuation(bool enabled);
+
+    bool hardBreaks() const;
+    void setHardBreaks(bool enabled);
+
+    bool validateUtf8() const;
+    void setValidateUtf8(bool enabled);
+
+signals:
+    void footnotesChanged();
+    void smartPunctuationChanged();
+    void hardBreaksChanged();
+    void validateUtf8Changed();
+
 private:
+    int effectiveOptions() const;
+
     int _options = 0;
+    bool _footnotes = true;
+    bool _smartPunctuation = false;
+    bool _hardBreaks = false;
+    bool _validateUtf8 = false;
 };

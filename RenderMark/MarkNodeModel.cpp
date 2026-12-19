@@ -77,6 +77,18 @@ QVariant MarkNodeModel::data(const QModelIndex &index, int role) const
         return row.soleMathFormula;
     case SoleImageUrlRole:
         return row.soleImageUrl;
+    case FootnoteLabelRole:
+        return row.footnoteLabel;
+    case FootnoteIndexRole:
+        return row.footnoteIndex;
+    case FootnoteRefIndexRole:
+        return row.footnoteRefIndex;
+    case ListTightRole:
+        return row.listTight;
+    case ListDelimiterRole:
+        return row.listDelimiter;
+    case InTightListRole:
+        return row.inTightList;
     case ChildModelRole:
         return QVariant::fromValue(static_cast<QObject *>(row.childModel));
     case NodeRole:
@@ -116,6 +128,12 @@ QHash<int, QByteArray> MarkNodeModel::roleNames() const
         {BlockQuoteDepthRole, "blockQuoteDepth"},
         {SoleMathFormulaRole, "soleMathFormula"},
         {SoleImageUrlRole, "soleImageUrl"},
+        {FootnoteLabelRole, "footnoteLabel"},
+        {FootnoteIndexRole, "footnoteIndex"},
+        {FootnoteRefIndexRole, "footnoteRefIndex"},
+        {ListTightRole, "listTight"},
+        {ListDelimiterRole, "listDelimiter"},
+        {InTightListRole, "inTightList"},
         {ChildModelRole, "childModel"},
         {NodeRole, "node"},
     };
@@ -142,6 +160,24 @@ void MarkNodeModel::appendRow(const MarkNodeRow &row)
     beginInsertRows(QModelIndex(), _rows.size(), _rows.size());
     _rows.append(row);
     endInsertRows();
+    emit countChanged();
+}
+
+void MarkNodeModel::replaceRowWithRows(int row, const QVector<MarkNodeRow> &rows)
+{
+    if (row < 0 || row >= _rows.size())
+        return;
+
+    for (const MarkNodeRow &entry : rows) {
+        if (entry.childModel)
+            entry.childModel->setParent(this);
+    }
+
+    beginResetModel();
+    _rows.removeAt(row);
+    for (int i = 0; i < rows.size(); ++i)
+        _rows.insert(row + i, rows[i]);
+    endResetModel();
     emit countChanged();
 }
 

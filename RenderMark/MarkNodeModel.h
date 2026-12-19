@@ -55,6 +55,12 @@ struct RENDERMARK_EXPORT MarkNodeRow
     Q_PROPERTY(int blockQuoteDepth MEMBER blockQuoteDepth)
     Q_PROPERTY(QString soleMathFormula MEMBER soleMathFormula)
     Q_PROPERTY(QString soleImageUrl MEMBER soleImageUrl)
+    Q_PROPERTY(QString footnoteLabel MEMBER footnoteLabel)
+    Q_PROPERTY(int footnoteIndex MEMBER footnoteIndex)
+    Q_PROPERTY(int footnoteRefIndex MEMBER footnoteRefIndex)
+    Q_PROPERTY(bool listTight MEMBER listTight)
+    Q_PROPERTY(QString listDelimiter MEMBER listDelimiter)
+    Q_PROPERTY(bool inTightList MEMBER inTightList)
     Q_PROPERTY(MarkNodeModel *childModel MEMBER childModel)
 
 public:
@@ -85,6 +91,12 @@ public:
     int blockQuoteDepth = 0;   /**< 外层 block_quote 层数 */
     QString soleMathFormula;   /**< 段落的唯一公式内容，空串表示不是数学段 */
     QString soleImageUrl;      /**< 段落唯一图片的地址，空串表示不是图片段 */
+    QString footnoteLabel;     /**< 脚注标签，仅 footnote_definition / footnote_reference 有效 */
+    int footnoteIndex = 0;     /**< 按首次引用顺序编号的脚注序号（从 1 开始） */
+    int footnoteRefIndex = 0;  /**< 同一脚注的第几次引用（从 1 开始） */
+    bool listTight = false;    /**< list 行是否紧凑（无空行分隔） */
+    QString listDelimiter = QStringLiteral("."); /**< 有序列表分隔符 "." 或 ")" */
+    bool inTightList = false;  /**< 是否继承自紧凑列表 */
     MarkNodeModel *childModel = nullptr; /**< 子节点模型，叶子为 nullptr */
 
     /** @return 该行是否为任务列表项；对应模型 role isTasklist */
@@ -136,6 +148,12 @@ public:
         BlockQuoteDepthRole,
         SoleMathFormulaRole,
         SoleImageUrlRole,
+        FootnoteLabelRole,
+        FootnoteIndexRole,
+        FootnoteRefIndexRole,
+        ListTightRole,
+        ListDelimiterRole,
+        InTightListRole,
         ChildModelRole,
         NodeRole
     };
@@ -158,6 +176,13 @@ public:
 
     /** @brief 追加一行；childModel 的 parent 会转为本模型 */
     void appendRow(const MarkNodeRow &row);
+
+    /**
+     * @brief 用若干行替换指定行（解析后处理阶段拆分文本/公式行使用）
+     *
+     * 仅在模型尚未暴露给视图的构建阶段调用；会重置模型并发出 countChanged。
+     */
+    void replaceRowWithRows(int row, const QVector<MarkNodeRow> &rows);
 
     /** @return 行数据指针，越界返回 nullptr */
     MarkNodeRow *rowAt(int row);

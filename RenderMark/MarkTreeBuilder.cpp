@@ -2,6 +2,8 @@
 #include "MarkNodeModel.h"
 #include "MarkTree.h"
 
+#include <QHash>
+#include <QList>
 #include <QRegularExpression>
 #include <QVariantList>
 
@@ -22,11 +24,14 @@ struct InlineStyle
     bool inList = false;
     bool listOrdered = false;
     int listStart = 0;
+    bool listTight = false;
+    bool inTightList = false;
+    QString listDelimiter = QStringLiteral(".");
     int blockQuoteDepth = 0;
 };
 
 InlineStyle childStyle(const InlineStyle &style, const QString &type, int headingLevel,
-                       bool ordered, int start)
+                       bool ordered, int start, bool tight)
 {
     InlineStyle next = style;
     if (type == QStringLiteral("strong")) {
@@ -51,6 +56,8 @@ InlineStyle childStyle(const InlineStyle &style, const QString &type, int headin
         next.inList = true;
         next.listOrdered = ordered;
         next.listStart = start;
+        next.listTight = tight;
+        next.inTightList = tight;
     }
     if (type == QStringLiteral("block_quote"))
         ++next.blockQuoteDepth;
@@ -59,7 +66,16 @@ InlineStyle childStyle(const InlineStyle &style, const QString &type, int headin
 
 QString nodeType(cmark_node *node)
 {
-    return QString::fromUtf8(cmark_node_get_type_string(node));
+    // 0.29.0.gfm.14 的 cmark_node_get_type_string() 尚未覆盖脚注枚举，
+    // 这里按节点枚举显式补回，避免脚注落入 unknown。
+    switch (cmark_node_get_type(node)) {
+    case CMARK_NODE_FOOTNOTE_DEFINITION:
+        return QStringLiteral("footnote_definition");
+    case CMARK_NODE_FOOTNOTE_REFERENCE:
+        return QStringLiteral("footnote_reference");
+    default:
+        return QString::fromUtf8(cmark_node_get_type_string(node));
+    }
 }
 
 QVariantList readAlignments(cmark_node *node, int columns)
@@ -124,6 +140,9 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
     row.inList = style.inList;
     row.listOrdered = style.listOrdered;
     row.listStart = style.listStart;
+    row.listTight = style.listTight;
+    row.listDelimiter = style.listDelimiter;
+    row.inTightList = style.inTightList;
     row.blockQuoteDepth = style.blockQuoteDepth;
 
     if (type == QStringLiteral("heading"))
@@ -150,10 +169,26 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
     if (type == QStringLiteral("list")) {
         row.ordered = cmark_node_get_list_type(node) == CMARK_ORDERED_LIST;
         row.start = cmark_node_get_list_start(node);
+        row.listTight = cmark_node_get_list_tight(node) != 0;
+        row.listDelimiter = cmark_node_get_list_delim(node) == CMARK_PAREN_DELIM
+            ? QStringLiteral(")") : QStringLiteral(".");
     }
 
     if (type == QStringLiteral("tasklist"))
         row.tasklistChecked = cmark_gfm_extensions_get_tasklist_item_checked(node);
+
+    if (type == QStringLiteral("footnote_definition")) {
+        row.footnoteLabel = row.content;
+    } else if (type == QStringLiteral("footnote_reference")) {
+        bool ok = false;
+        const int index = row.content.toInt(&ok);
+        row.footnoteIndex = ok ? index : 0;
+        if (cmark_node *definition = cmark_node_parent_footnote_def(node)) {
+            const char *label = cmark_node_get_literal(definition);
+            if (label)
+                row.footnoteLabel = QString::fromUtf8(label);
+        }
+    }
 
     QVariantList alignments = inheritedAlignments;
     bool childHeaderRow = false;
@@ -171,7 +206,7 @@ MarkNodeRow buildRow(cmark_node *node, const InlineStyle &style, int index,
     }
 
     row.childModel = buildChildren(node, childStyle(style, type, row.level,
-                                                    row.ordered, row.start),
+                                                    row.ordered, row.start, row.listTight),
                                    alignments, childHeaderRow, owner);
     return row;
 }
@@ -252,6 +287,58 @@ QString soleImageUrl(const MarkNodeRow &row)
     return url;
 }
 
+void collectFootnoteDefinitions(MarkNodeModel *model, QList<MarkNodeRow *> &definitions)
+{
+    for (int i = 0; i < model->count(); ++i) {
+        MarkNodeRow *row = model->rowAt(i);
+        if (!row)
+            continue;
+        if (row->type == QStringLiteral("footnote_definition"))
+            definitions.append(row);
+        if (row->childModel)
+            collectFootnoteDefinitions(row->childModel, definitions);
+    }
+}
+
+void assignFootnoteRefNumbers(MarkNodeModel *model,
+                              const QHash<QString, int> &labelToIndex,
+                              QHash<int, int> &referenceCounts)
+{
+    for (int i = 0; i < model->count(); ++i) {
+        MarkNodeRow *row = model->rowAt(i);
+        if (!row)
+            continue;
+        if (row->type == QStringLiteral("footnote_reference")) {
+            int index = labelToIndex.value(row->footnoteLabel, 0);
+            if (index <= 0)
+                index = row->footnoteIndex;
+            if (index > 0) {
+                row->footnoteIndex = index;
+                row->footnoteRefIndex = ++referenceCounts[index];
+            }
+        }
+        if (row->childModel)
+            assignFootnoteRefNumbers(row->childModel, labelToIndex, referenceCounts);
+    }
+}
+
+void assignFootnotes(MarkNodeModel *model)
+{
+    QList<MarkNodeRow *> definitions;
+    collectFootnoteDefinitions(model, definitions);
+    QHash<QString, int> labelToIndex;
+    int index = 0;
+    for (MarkNodeRow *definition : definitions) {
+        const QString label = definition->footnoteLabel.isEmpty()
+            ? definition->content : definition->footnoteLabel;
+        definition->footnoteLabel = label;
+        definition->footnoteIndex = ++index;
+        labelToIndex.insert(label, index);
+    }
+    QHash<int, int> referenceCounts;
+    assignFootnoteRefNumbers(model, labelToIndex, referenceCounts);
+}
+
 void finalizeModel(MarkNodeModel *model)
 {
     for (int i = 0; i < model->count(); ++i) {
@@ -263,7 +350,8 @@ void finalizeModel(MarkNodeModel *model)
             finalizeModel(row->childModel);
 
         if (row->type == QStringLiteral("text") || row->type == QStringLiteral("code")
-            || row->type == QStringLiteral("code_block")) {
+            || row->type == QStringLiteral("code_block")
+            || row->type == QStringLiteral("math_inline")) {
             model->setPlainText(i, row->content);
         } else {
             QString text;
@@ -300,6 +388,7 @@ void build(cmark_node *document, MarkTree &tree)
 
 void finalize(MarkTree &tree)
 {
+    assignFootnotes(&tree);
     finalizeModel(&tree);
 }
 

@@ -25,6 +25,18 @@ MarkRenderHost {
     /** @brief 本地路径、file: URI 或 Android content: URI，设置后自动加载并渲染 */
     property string source: ""
 
+    /** @brief 是否解析 GFM 脚注（默认开启） */
+    property bool footnotes: true
+
+    /** @brief 是否启用 cmark 智能标点 */
+    property bool smartPunctuation: false
+
+    /** @brief 是否把软换行解析为硬换行 */
+    property bool hardBreaks: false
+
+    /** @brief 是否校验 UTF-8 输入 */
+    property bool validateUtf8: false
+
     /**
      * @brief 让根容器的高度跟随内容高度。
      *
@@ -67,6 +79,10 @@ MarkRenderHost {
     // 内置 Mark 解析器
     Mark {
         id: _mark
+        footnotes: root.footnotes
+        smartPunctuation: root.smartPunctuation
+        hardBreaks: root.hardBreaks
+        validateUtf8: root.validateUtf8
     }
 
     MarkRenderModel {

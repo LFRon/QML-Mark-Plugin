@@ -252,5 +252,85 @@ Item {
             verify(tree.count > 0)
             tree.destroy()
         }
+
+        function test_footnotes_are_parsed_and_numbered() {
+            let parser = createTemporaryObject(parserComponent, root)
+            let tree = parser.parse("Text[^b] again[^b] and [^a]\n\n"
+                                    + "[^a]: second\n\n[^b]: first")
+            let refs = tree.findAll("footnote_reference")
+            let defs = tree.findAll("footnote_definition")
+
+            compare(refs.length, 3)
+            compare(defs.length, 2)
+            compare(refs[0].footnoteLabel, "b")
+            compare(refs[0].footnoteIndex, 1)
+            compare(refs[0].footnoteRefIndex, 1)
+            compare(refs[1].footnoteIndex, 1)
+            compare(refs[1].footnoteRefIndex, 2)
+            compare(refs[2].footnoteLabel, "a")
+            compare(refs[2].footnoteIndex, 2)
+            compare(refs[2].footnoteRefIndex, 1)
+            compare(defs[0].footnoteIndex, 1)
+            compare(defs[0].footnoteLabel, "b")
+            compare(defs[1].footnoteIndex, 2)
+            compare(defs[1].footnoteLabel, "a")
+            verify(parser.toHtml("Text[^1]\n\n[^1]: note").indexOf("footnote-ref") >= 0)
+            tree.destroy()
+        }
+
+        function test_footnotes_can_be_disabled() {
+            let parser = createTemporaryObject(parserComponent, root)
+            parser.footnotes = false
+            let tree = parser.parse("Text[^1]\n\n[^1]: note")
+
+            compare(tree.findAll("footnote_reference").length, 0)
+            compare(tree.findAll("footnote_definition").length, 0)
+            tree.destroy()
+        }
+
+        function test_inline_math_is_split_into_math_inline_rows() {
+            let parser = createTemporaryObject(parserComponent, root)
+            let tree = parser.parse("inline $x^2$ and \\(y+1\\) done")
+            let formulas = tree.findAll("math_inline")
+
+            compare(formulas.length, 2)
+            compare(formulas[0].content, "x^2")
+            compare(formulas[1].content, "y+1")
+            compare(tree.findFirst("paragraph").plainText, "inline x^2 and y+1 done")
+            tree.destroy()
+        }
+
+        function test_inline_math_ignores_currency_and_code() {
+            let parser = createTemporaryObject(parserComponent, root)
+            let tree = parser.parse("$5 and $10\n\n`$x^2$`\n\n\\$x\\$")
+
+            compare(tree.findAll("math_inline").length, 0)
+            let texts = tree.findAll("text")
+            let joined = ""
+            for (let i = 0; i < texts.length; ++i)
+                joined += texts[i].content
+            verify(joined.indexOf("$5 and $10") >= 0)
+            verify(joined.indexOf("$x$") >= 0)
+            tree.destroy()
+        }
+
+        function test_list_tightness_and_delimiter_are_exposed() {
+            let parser = createTemporaryObject(parserComponent, root)
+            let tree = parser.parse("3) a\n4) b\n\n- x\n\n- y")
+            let lists = tree.findAll("list")
+
+            compare(lists.length, 2)
+            compare(lists[0].ordered, true)
+            compare(lists[0].start, 3)
+            compare(lists[0].listTight, true)
+            compare(lists[0].listDelimiter, ")")
+            compare(lists[1].ordered, false)
+            compare(lists[1].listTight, false)
+
+            let paragraphs = tree.findAll("paragraph")
+            compare(paragraphs[0].inTightList, true)
+            compare(paragraphs[2].inTightList, false)
+            tree.destroy()
+        }
     }
 }
